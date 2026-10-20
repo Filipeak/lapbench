@@ -19,3 +19,36 @@ def integrate_distance(speed_kmh: np.ndarray, time_s: np.ndarray) -> np.ndarray:
     t = np.asarray(time_s, dtype=float)
     steps = (v[1:] + v[:-1]) / 2 * np.diff(t)
     return np.concatenate(([0.0], np.cumsum(steps)))
+
+
+def compute_delta(dist, time, ref_dist, ref_time) -> np.ndarray:
+    """Time gained (-) or lost (+) against the reference lap at the same distance."""
+    rd = np.maximum.accumulate(np.asarray(ref_dist, dtype=float))
+    rt = np.asarray(ref_time, dtype=float)
+    keep = np.r_[True, np.diff(rd) > 0]          # first sample of every run of equal distance
+    t = np.asarray(time, dtype=float)
+    if not len(rd):
+        return np.zeros_like(t)
+    return t - np.interp(np.asarray(dist, dtype=float), rd[keep], rt[keep])
+
+
+def tag_laps(metas) -> dict[str, list[str]]:
+    """'best' (personal best), 'session best' (newest session, if not the PB), 'cut', 'out lap', 'in lap'."""
+    tags: dict[str, list[str]] = {m.id: [] for m in metas}
+    eligible = [m for m in metas if m.valid and not m.out_lap and not m.in_lap]
+    best = min(eligible, key=lambda m: m.lap_time_ms, default=None)
+    if best:
+        tags[best.id].append("best")
+        newest = max(m.session_started for m in metas)
+        in_newest = [m for m in eligible if m.session_started == newest]
+        session_best = min(in_newest, key=lambda m: m.lap_time_ms, default=None)
+        if session_best and session_best.id != best.id:
+            tags[session_best.id].append("session best")
+    for m in metas:
+        if not m.valid:
+            tags[m.id].append("cut")
+        if m.out_lap:
+            tags[m.id].append("out lap")
+        if m.in_lap:
+            tags[m.id].append("in lap")
+    return tags
