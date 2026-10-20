@@ -102,6 +102,14 @@ def checks_for(dom: Node, empty: bool) -> list[tuple[str, bool]]:
 EXTRA_CHECKS: list = []   # later tasks append (dom) -> [(name, ok)] callables
 
 
+def plot_checks(dom):
+    return [("7 uPlot charts", len(dom.find_all(cls="uplot")) == 7),
+            ("readout panel rendered", bool(dom.find(id="ro").all_text().strip()))]
+
+
+EXTRA_CHECKS.append(plot_checks)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--empty", action="store_true")

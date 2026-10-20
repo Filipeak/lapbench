@@ -3,7 +3,10 @@
 import { getLapData, getLaps, getTracks } from './api.js';
 import { ColorSlots } from './colors.js';
 import { bindLapsPanel, defaultTicks, pickReference } from './lapsPanel.js';
+import { createPlots } from './plots.js';
+import { fmtCursorX, renderReadout } from './readout.js';
 import { createState } from './state.js';
+import { bsearchNearest } from './util.js';
 
 const POLL_MS = 5000;
 const $ = sel => document.querySelector(sel);
@@ -99,11 +102,40 @@ function bindTopBar() {
   }));
 }
 
-export const app = { state, colors };
+let plots = null;
+
+/** Move every readout to x (metres or seconds, depending on the mode). */
+function showCursor(x) {
+  const plotted = plots.laps();
+  const idx = Object.fromEntries(plotted.map(l => [l.id, bsearchNearest(l.xs, x)]));
+  renderReadout([$('#ro'), $('#ro-max')], plotted, plotted.length ? idx : null);
+  $('#ro-x').textContent = plotted.length ? fmtCursorX(x, state.get().mode) : '';
+  app.onCursor?.(x, idx, plotted);
+}
+
+function bindPlots() {
+  plots = createPlots($('#plots'), state, colors, {
+    onCursor: showCursor,
+    onRange: (lo, hi, full) => state.set({ xRange: hi - lo >= (full[1] - full[0]) * 0.999 ? null : [lo, hi] }),
+  });
+  const rebuild = () => {
+    plots.rebuild();
+    renderReadout([$('#ro'), $('#ro-max')], plots.laps(), null);
+    $('#ro-x').textContent = '';
+  };
+  state.on(['lapData', 'mode'], rebuild);
+  $('#reset').addEventListener('click', () => plots.resetZoom());
+  let timer;
+  window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => plots.resize(), 120); });
+  rebuild();
+}
+
+export const app = { state, colors, showCursor, get plots() { return plots; }, onCursor: null };
 
 async function start() {
   bindTopBar();
   bindLapsPanel($('#laps tbody'), state, colors);
+  bindPlots();
   state.on('selection', () => loadLaps(true));
   state.on(['ticked', 'refId'], loadLapData);
   await refreshTracks();
