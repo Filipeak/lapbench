@@ -1,0 +1,14 @@
+# Copy to telemetry.toml and change what you need. Every key is optional.
+
+# Where recorded laps are stored (one .npz file per lap).
+data_dir = "data"
+
+# Assetto Corsa install folder. Leave out to auto-detect it from Steam.
+# ac_root = "D:/Programs/Steam/steamapps/common/assettocorsa"
+
+# How many samples per second the recorder takes.
+sample_hz = 60
+
+# Where the web app listens.
+host = "127.0.0.1"
+port = 8765
