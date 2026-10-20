@@ -49,3 +49,10 @@ def test_csv_minimal_columns(tmp_path):
     p.write_text("time,speed,x,z\n0,100,0,0\n1,100,27.8,0\n2,100,55.6,0\n", encoding="utf-8")
     (lap,) = CsvImporter().load(p)
     assert set(lap.channels) == {"time", "dist", "speed", "x", "z"}
+
+
+def test_csv_g_force_columns_are_kept(tmp_path):
+    p = tmp_path / "g.csv"
+    p.write_text("time,speed,x,z,g_lat,g_lon\n0,100,0,0,0.5,-1\n1,100,27.8,0,0.6,-1.1\n", encoding="utf-8")
+    (lap,) = CsvImporter().load(p)
+    assert list(lap.channels["g_lat"]) == [0.5, 0.6] and list(lap.channels["g_lon"]) == [-1.0, -1.1]

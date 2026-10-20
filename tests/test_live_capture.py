@@ -138,3 +138,11 @@ def test_silverstone_positions_follow_the_ai_line(silverstone_frames):
     car = np.array([(f.x, f.z) for f in silverstone_frames if f.live and f.speed > 20])
     d = np.sqrt(((car[:, None, :] - line[None, ::4, :]) ** 2).sum(-1)).min(axis=1)
     assert np.median(d) < 3
+
+
+def test_g_forces_right_hand_corners_positive_braking_negative(silverstone_frames):
+    fast = [f for f in silverstone_frames if f.live and f.speed > 100]
+    right = np.array([f.g_lat for f in fast if f.steer > 0.1])
+    left = np.array([f.g_lat for f in fast if f.steer < -0.1])
+    braking = np.array([f.g_lon for f in fast if f.brake > 0.8])
+    assert np.median(right) > 1.5 and np.median(left) < -1.5 and np.median(braking) < -2.5

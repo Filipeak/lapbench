@@ -50,7 +50,7 @@ def test_lap_data_has_channels_and_delta(client):
     a, b = (l["id"] for l in strict(client.get(f"/api/laps?{Q}"))["laps"])
     body = strict(client.get(f"/api/laps/{a}/data?ref={b}"))
     ch = body["channels"]
-    assert set(ch) >= {"time", "dist", "speed", "throttle", "brake", "steer", "gear", "rpm", "x", "y", "z"}
+    assert set(ch) >= {"time", "dist", "speed", "throttle", "brake", "steer", "gear", "rpm", "x", "y", "z", "g_lat", "g_lon"}
     assert len(body["delta"]) == len(ch["dist"]) and isinstance(ch["gear"][0], int)
     assert strict(client.get(f"/api/laps/{a}/data"))["delta"] is None
     assert strict(client.get(f"/api/laps/{a}/data?ref={a}"))["delta"] is None

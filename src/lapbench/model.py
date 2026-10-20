@@ -10,9 +10,10 @@ import numpy as np
 # with the source's track geometry.
 REQUIRED_CHANNELS: tuple[str, ...] = ("time", "dist", "speed", "x", "z")
 # Optional: throttle/brake 0-1, steer -1..1, gear int (-1 R, 0 N), rpm, y metres,
-# wheel_* = each wheel's linear speed in km/h (FL, FR, RL, RR).
+# wheel_* = each wheel's linear speed in km/h (FL, FR, RL, RR); g_lat / g_lon = acceleration in g,
+# g_lat + in right-hand corners, g_lon + accelerating and - braking.
 WHEELS: tuple[str, ...] = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
-OPTIONAL_CHANNELS: tuple[str, ...] = ("throttle", "brake", "steer", "gear", "rpm", "y") + WHEELS
+OPTIONAL_CHANNELS: tuple[str, ...] = ("throttle", "brake", "steer", "gear", "rpm", "y") + WHEELS + ("g_lat", "g_lon")
 CHANNELS: tuple[str, ...] = REQUIRED_CHANNELS + OPTIONAL_CHANNELS
 FORMAT_VERSION = 2
 

@@ -8,6 +8,7 @@ ks_silverstone gp):
   (0.99-1.005 x speedKmh on straights; fronts drop to 0 when locked)
 - carCoordinates x/z are in the same frame as the track's ai/fast_lane.ai
 - gas includes the car's automatic throttle blips on downshifts
+- accG is (lateral, + in left-hand corners; vertical; longitudinal, + accelerating) in g; steerAngle + = right
 - isInPitLane can stay 0 on mod tracks; isInPit (in the pit box) still works
 - a lap counts as cut once CUT_TYRES_OUT or more wheels are off track (AC's "two wheels on track"); AC counts
   only surfaces the track marks invalid, so tarmac run-off is never "off" (baku_2022 never reports any)
@@ -50,5 +51,5 @@ def frame_from_pages(phys: bytes, graph: bytes, static: bytes, names: NamesLooku
         off_track=p.numberOfTyresOut >= CUT_TYRES_OUT, norm_pos=g.normalizedCarPosition,
         track_length=s.trackSPlineLength or None, speed=p.speedKmh, throttle=p.gas, brake=p.brake,
         steer=p.steerAngle * STEER_SCALE, gear=p.gear - GEAR_OFFSET, rpm=float(p.rpms), x=x, y=y, z=z,
-        wheel_speeds=wheels,
+        wheel_speeds=wheels, g_lat=-p.accG[0], g_lon=p.accG[2],
     )

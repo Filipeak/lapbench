@@ -50,6 +50,8 @@ class Frame:
     gear: int | None = None
     rpm: float | None = None
     wheel_speeds: tuple[float, float, float, float] | None = None   # km/h, FL FR RL RR
+    g_lat: float | None = None   # g, + in right-hand corners
+    g_lon: float | None = None   # g, + accelerating, - braking
 
 
 @dataclass

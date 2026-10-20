@@ -20,6 +20,7 @@ from . import (geometry_providers, load_plugins, register_command, register_geom
 from .base import Frame, SessionKey, TrackGeometry
 
 A_LAT, A_ACC, A_BRK, V_TOP = 12.0, 5.0, 12.0, 70.0     # m/s^2, m/s^2, m/s^2, m/s
+G = 9.81
 DEFAULT_SAMPLE_HZ = 60.0
 GEAR_TOPS = (0.0, 75.0, 110.0, 145.0, 180.0, 215.0, 260.0)   # km/h at the top of gears 1..6
 STEER_RATIO, WHEELBASE, LOCK_DEG = 14.0, 2.6, 270.0
@@ -80,6 +81,8 @@ class _LapProfile:
         self.brake = np.clip(-accel / A_BRK, 0, 1) * self._trail_release(s, accel)
         self.throttle = np.where(accel < -0.5, 0.0, self._throttle(s, accel))
         self.steer = np.clip(np.degrees(np.arctan(WHEELBASE * curvature)) * STEER_RATIO / LOCK_DEG, -1, 1)
+        self.g_lat = self.v ** 2 * curvature / G           # + in right-hand corners, like the steering
+        self.g_lon = accel / G
         self.offset = 2.5 * _smooth_noise(s, length, rng)
         self.wheel_ratio = self._wheel_ratios(s, length, rng)
 
@@ -138,9 +141,10 @@ class DemoLiveSource:
         rng = np.random.default_rng(seed)
         profiles = [_LapProfile(self._s_pts, ds, curvature, self.length, rng) for _ in range(laps + 1)]
         # one row per centre-line point: v, throttle, brake, steer, x, z (racing line already offset),
-        # then the four wheel / car speed ratios
+        # then g_lat, g_lon and the four wheel / car speed ratios
         self._tables = [np.column_stack([p.v, p.throttle, p.brake, p.steer,
-                                         center + p.offset[:, None] * self._normals, p.wheel_ratio.T])
+                                         center + p.offset[:, None] * self._normals, p.g_lat, p.g_lon,
+                                         p.wheel_ratio.T])
                         for p in profiles]
         self._s_list = self._s_pts.tolist()
         self.session = SessionKey("demo", track, layout, "demo_car", "practice", "Demo",
@@ -180,7 +184,7 @@ class DemoLiveSource:
         return self._frame(self._row(self._tables[min(self._completed, self.laps)], self._s))
 
     def _frame(self, row: np.ndarray) -> Frame:
-        v, throttle, brake, steer, x, z, *ratios = (float(c) for c in row)
+        v, throttle, brake, steer, x, z, g_lat, g_lon, *ratios = (float(c) for c in row)
         kmh = v * 3.6
         while self._gear < 6 and kmh > GEAR_TOPS[self._gear]:
             self._gear += 1
@@ -191,7 +195,7 @@ class DemoLiveSource:
             in_pit_lane=False, off_track=False, norm_pos=self._s / self.length, track_length=self.length,
             speed=kmh, throttle=throttle, brake=brake, steer=steer, gear=self._gear,
             rpm=float(np.clip(7900 * kmh / GEAR_TOPS[self._gear], 2500, 8000)), x=x, y=0.0, z=z,
-            wheel_speeds=tuple(r * kmh for r in ratios),
+            wheel_speeds=tuple(r * kmh for r in ratios), g_lat=g_lat, g_lon=g_lon,
         )
 
     def close(self) -> None:

@@ -95,3 +95,11 @@ def test_demo_has_lockups_and_wheelspin(tmp_path):
         steady = (ch["brake"] < 0.05) & (ch["throttle"] < 0.95)
         assert np.median(front[steady]) == pytest.approx(1.0, abs=0.01)
     assert locked and spun
+
+
+def test_demo_g_forces_follow_steering_and_pedals(demo_laps):
+    ch = demo_laps[0][0].channels
+    corner = np.abs(ch["steer"]) > 0.05
+    assert np.mean(np.sign(ch["g_lat"][corner]) == np.sign(ch["steer"][corner])) > 0.95   # right turn -> + g_lat
+    assert np.median(ch["g_lon"][ch["brake"] > 0.5]) < -0.8 and np.median(ch["g_lon"][ch["throttle"] > 0.9]) > 0
+    assert np.abs(ch["g_lat"]).max() < 2.5 and np.abs(ch["g_lon"]).max() < 2.5

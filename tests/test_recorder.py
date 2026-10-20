@@ -208,3 +208,14 @@ def test_return_to_pits_restarts_the_lap_as_an_out_lap():
     # the lap starts in the pit box, so its time is what the data covers, not AC's timer since session start
     assert abs(m.lap_time_ms / 1000 - lap.channels["time"][-1]) < 0.05
     assert abs(lap.channels["time"][-1] - (30.0 + 0.97 * 60.0)) < 0.2
+
+
+def test_g_forces_become_two_channels():
+    import dataclasses
+
+    from helpers import synthetic_frames
+
+    frames = [(dataclasses.replace(f, g_lat=1.2, g_lon=-0.5) if f else f, t) for f, t in synthetic_frames(laps=1.2)]
+    (lap,) = _record_frames(frames)
+    assert np.all(lap.channels["g_lat"] == 1.2) and np.all(lap.channels["g_lon"] == -0.5)
+    assert "g_lat" not in _record_frames(synthetic_frames(laps=1.2))[0].channels

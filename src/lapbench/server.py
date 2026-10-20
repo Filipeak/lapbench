@@ -16,7 +16,7 @@ from .storage import LapStore
 WEB_DIR = Path(__file__).parent / "web"
 MAX_GEOMETRY_POINTS = 1500
 DECIMALS = {"time": 3, "dist": 2, "speed": 2, "throttle": 3, "brake": 3, "steer": 4, "rpm": 0,
-            "x": 2, "y": 2, "z": 2, "delta": 3}
+            "x": 2, "y": 2, "z": 2, "delta": 3, "g_lat": 3, "g_lon": 3}
 
 
 def _json(obj, status: int = 200) -> Response:

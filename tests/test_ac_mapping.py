@@ -143,3 +143,9 @@ def test_frame_wheel_speeds():
 
 def test_frame_no_wheel_speeds_without_radius():
     assert frame_from_pages(*ac_pages(status=2)).wheel_speeds is None
+
+
+def test_g_forces_right_hand_corner_positive_braking_negative():
+    # AC accG = (x lateral, + in left-hand corners; y vertical; z longitudinal, + accelerating)
+    f = frame_from_pages(*ac_pages(status=2, accG=(-1.5, 0.2, -2.0)))
+    assert abs(f.g_lat - 1.5) < 1e-6 and abs(f.g_lon + 2.0) < 1e-6

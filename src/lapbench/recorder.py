@@ -17,7 +17,7 @@ from .sources.base import Frame, LiveSource, SessionKey
 log = logging.getLogger(__name__)
 
 MIN_COVERAGE = 0.5     # laps covering less of the track than this are fragments (e.g. pit box -> line)
-_FRAME_CHANNELS = ("speed", "x", "z", "y", "throttle", "brake", "steer", "gear", "rpm")
+_FRAME_CHANNELS = ("speed", "x", "z", "y", "throttle", "brake", "steer", "gear", "rpm", "g_lat", "g_lon")
 
 
 class _LapBuffer:
