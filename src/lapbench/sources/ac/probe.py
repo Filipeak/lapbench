@@ -12,9 +12,8 @@ import time
 from pathlib import Path
 from typing import Iterator
 
-from ...config import Settings
 from ...recorder import LapRecorder
-from .live import ac_sample_hz
+from .live import SAMPLE_HZ
 from .mapping import frame_from_pages
 from .shm import SharedMemoryReader
 
@@ -79,13 +78,13 @@ def configure_command(parser) -> None:
     parser.add_argument("--seconds", type=float, help="stop after this many seconds (default: Ctrl+C)")
 
 
-def run_command(args, settings: Settings) -> int:
+def run_command(args) -> int:
     stop = threading.Event()
     reader = SharedMemoryReader()
     print(f"capturing Assetto Corsa shared memory to {args.out} (Ctrl+C to stop)", flush=True)
     count = 0
     try:
-        count = capture(reader, args.out, args.seconds, hz=ac_sample_hz(settings), stop=stop)
+        count = capture(reader, args.out, args.seconds, hz=SAMPLE_HZ, stop=stop)
     except KeyboardInterrupt:
         stop.set()
     finally:

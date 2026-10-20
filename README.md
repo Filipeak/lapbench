@@ -1,8 +1,8 @@
 # lapbench
 
-Record, import and analyse racing laps from any telemetry source. You get synced plots of speed, pedals, steering, gear, RPM and the time delta, plus a zoomable track map with the real track edges and your racing line, so you can compare laps.
+Record, import and analyse racing laps from any telemetry source. You get synced plots of speed, pedals, wheel slip, steering, gear, RPM and the time delta, plus a zoomable track map with the real track edges and your racing line, so you can compare laps.
 
-Assetto Corsa (via its live shared memory) is the first source. Sources are plugins inside this project (`src/lapbench/sources/`). See [docs/plugins.md](docs/plugins.md) for the data contract and how to add one.
+Sources are plugins inside this project (`src/lapbench/sources/`). Assetto Corsa (via its live shared memory) is the first one. See [docs/plugins.md](docs/plugins.md) for the data contract and how to add a source.
 
 ## Install
 
@@ -11,37 +11,43 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 ```
 
-## Use
+## How it works
+
+Recording and analysis are **two separate programs** that share nothing but the lap files in the project's `data\laps\` folder:
 
 ```
-.venv\Scripts\lapbench run                 # record laps in the background + open the app
-.venv\Scripts\lapbench record              # only record
-.venv\Scripts\lapbench serve               # only the app (http://127.0.0.1:8765/)
-.venv\Scripts\lapbench demo --laps 4 --track ks_brands_hatch --layout gp   # sample laps
+lapbench record ac   ──writes a file per finished lap──▶   data\laps\   ◀──reads──   lapbench serve ──▶ browser
+```
+
+Open two terminals in the project folder:
+
+```
+.venv\Scripts\lapbench record ac      # waits for Assetto Corsa; saves every finished lap
+.venv\Scripts\lapbench serve          # the web app at http://127.0.0.1:8765/
+```
+
+Either can run without the other, start in any order, and be restarted at any time. `serve` rescans the folder on every refresh (the page polls every 5 s), so laps saved by the recorder appear on their own. Laps are written to a temporary file and renamed, so `serve` never sees a half-written lap.
+
+Other commands:
+
+```
+.venv\Scripts\lapbench demo --laps 4 --track ks_brands_hatch --layout gp   # sample laps (source "Demo")
 .venv\Scripts\lapbench import lap.csv --track spa                         # import a CSV lap
 .venv\Scripts\lapbench ac-probe --out captures\first.acprobe.gz           # raw AC capture (AC plugin command)
 ```
 
-`python -m lapbench …` works too.
+`python -m lapbench …` works too, and so does `lapbench recorder ac`.
 
-**Assetto Corsa:** start a session and drive. Each completed lap is saved automatically and shows up in the app within a few seconds. Laps that cut the track, out laps and in laps are recorded and tagged.
+## No configuration
 
-## Settings
+There is no config file. The few values are constants in the code:
 
-Optional `lapbench.toml` in the folder you run from (see `lapbench.toml.example`):
-
-| key | default | meaning |
+| what | where | value |
 |---|---|---|
-| `data_dir` | `data` | where laps are stored (one compressed file per lap) |
-| `source` | — | live source for `run` / `record` (e.g. `"ac"`) |
-| `host`, `port` | `127.0.0.1`, `8765` | where the app listens |
-
-Each plugin can have its own `[name]` section. For Assetto Corsa, `[ac]`:
-
-| key | default | meaning |
-|---|---|---|
-| `root` | auto-detected from Steam | AC install folder (track edges and names) |
-| `sample_hz` | `60` | recording rate for AC (it publishes ~333 Hz; 60–120 is plenty) |
+| laps folder | `DATA_DIR` in `src/lapbench/__main__.py` | `<project>\data` |
+| web address | `HOST`, `PORT` in `src/lapbench/__main__.py` | `127.0.0.1:8765` |
+| AC recording rate | `SAMPLE_HZ` in `src/lapbench/sources/ac/live.py` | 60 samples/s (AC publishes ~333 Hz) |
+| AC install folder | `AC_ROOT` in `src/lapbench/sources/ac/install.py` | `None` = auto-detect from Steam |
 
 ## Tests
 

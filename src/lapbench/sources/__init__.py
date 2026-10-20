@@ -13,13 +13,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from ..config import Settings
 from .base import FileImporter, LiveSource, TrackGeometryProvider
 
 log = logging.getLogger(__name__)
 
-_LIVE: dict[str, Callable[[Settings], LiveSource]] = {}
-_GEOMETRY: dict[str, Callable[[Settings], TrackGeometryProvider]] = {}
+_LIVE: dict[str, Callable[[], LiveSource]] = {}
+_GEOMETRY: dict[str, Callable[[], TrackGeometryProvider]] = {}
 _IMPORTERS: dict[str, FileImporter] = {}
 _NAMES: dict[str, str] = {}
 _COMMANDS: dict[str, "PluginCommand"] = {}
@@ -30,11 +29,11 @@ class PluginCommand:
     name: str
     help: str
     configure: Callable[[ArgumentParser], None]      # add the command's arguments
-    run: Callable[[Namespace, Settings], int]         # exit code
+    run: Callable[[Namespace], int]                   # exit code
 
 
 def register_command(name: str, help: str, configure: Callable[[ArgumentParser], None],
-                     run: Callable[[Namespace, Settings], int]) -> None:
+                     run: Callable[[Namespace], int]) -> None:
     """A plugin's own CLI command (e.g. a raw-capture tool), added to `lapbench <name>`."""
     _COMMANDS[name] = PluginCommand(name, help, configure, run)
 
@@ -74,23 +73,23 @@ def register_importer(importer: FileImporter) -> FileImporter:
     return importer
 
 
-def live_source(name: str, settings: Settings) -> LiveSource:
+def live_source(name: str) -> LiveSource:
     if name not in _LIVE:
         raise ValueError(f"unknown live source {name!r}; known: {', '.join(sorted(_LIVE)) or 'none'}")
-    return _LIVE[name](settings)
+    return _LIVE[name]()
 
 
 def live_source_names() -> list[str]:
     return sorted(_LIVE)
 
 
-def geometry_provider(source: str, settings: Settings) -> TrackGeometryProvider | None:
+def geometry_provider(source: str) -> TrackGeometryProvider | None:
     factory = _GEOMETRY.get(source)
-    return factory(settings) if factory else None
+    return factory() if factory else None
 
 
-def geometry_providers(settings: Settings) -> list[tuple[str, TrackGeometryProvider]]:
-    return [(source, factory(settings)) for source, factory in sorted(_GEOMETRY.items())]
+def geometry_providers() -> list[tuple[str, TrackGeometryProvider]]:
+    return [(source, factory()) for source, factory in sorted(_GEOMETRY.items())]
 
 
 def importer_for(path: Path) -> FileImporter:

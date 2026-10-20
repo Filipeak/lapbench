@@ -9,7 +9,6 @@ import numpy as np
 from flask import Flask, Response, abort, request
 
 from .analysis import compute_delta, tag_laps
-from .config import Settings
 from .model import LapMeta
 from .sources import geometry_provider, load_plugins, source_name
 from .storage import LapStore
@@ -66,7 +65,7 @@ def _tracks(metas: list[LapMeta]) -> list[dict]:
     return sorted(out, key=lambda g: g["last_recorded"], reverse=True)
 
 
-def create_app(store: LapStore, settings: Settings) -> Flask:
+def create_app(store: LapStore) -> Flask:
     load_plugins()
     app = Flask(__name__, static_folder=str(WEB_DIR), static_url_path="")
     app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
@@ -74,7 +73,7 @@ def create_app(store: LapStore, settings: Settings) -> Flask:
 
     def provider_for(source: str):
         if source not in providers:
-            providers[source] = geometry_provider(source, settings)
+            providers[source] = geometry_provider(source)
         return providers[source]
 
     @app.get("/")

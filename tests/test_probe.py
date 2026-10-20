@@ -100,13 +100,11 @@ def test_cli_parses_commands():
     p = build_parser()
     a = p.parse_args(["ac-probe", "--out", "x.gz", "--seconds", "5"])
     assert (a.command, a.out, a.seconds) == ("ac-probe", Path("x.gz"), 5.0)
-    a = p.parse_args(["--data-dir", "d", "record"])
-    assert (a.command, a.source, a.data_dir) == ("record", None, Path("d"))
-    for cmd in (["run"], ["serve"], ["demo"], ["import", "f.csv"]):
+    a = p.parse_args(["record", "ac"])
+    assert (a.command, a.source) == ("record", "ac")
+    for cmd in (["serve"], ["demo"], ["import", "f.csv"]):
         assert p.parse_args(cmd).command == cmd[0]
 
 
-def test_cli_prog_and_config_names():
-    p = build_parser()
-    assert p.prog == "lapbench"
-    assert p.parse_args(["serve"]).config == Path("lapbench.toml")
+def test_cli_prog_name():
+    assert build_parser().prog == "lapbench"

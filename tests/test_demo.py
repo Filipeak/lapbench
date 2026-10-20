@@ -1,7 +1,6 @@
 import numpy as np
 import pytest
 
-from lapbench.config import Settings
 from lapbench.sources import geometry_provider, live_source
 from lapbench.sources.ac.install import find_ac_root
 from lapbench.sources.demo import DemoGeometryProvider, DemoLiveSource, demo_ring_geometry, generate_demo_laps
@@ -19,7 +18,7 @@ def test_demo_ring_geometry_closed_with_edges():
 @pytest.fixture(scope="module")
 def demo_laps(tmp_path_factory):
     root = tmp_path_factory.mktemp("demo")
-    return generate_demo_laps(LapStore(root), Settings(data_dir=root), laps=3), root
+    return generate_demo_laps(LapStore(root), laps=3), root
 
 
 def test_demo_generates_valid_laps(demo_laps):
@@ -33,7 +32,7 @@ def test_demo_generates_valid_laps(demo_laps):
 
 
 def test_demo_is_deterministic(tmp_path, demo_laps):
-    again = generate_demo_laps(LapStore(tmp_path), Settings(data_dir=tmp_path), laps=3)
+    again = generate_demo_laps(LapStore(tmp_path), laps=3)
     assert [l.meta.lap_time_ms for l in again] == [l.meta.lap_time_ms for l in demo_laps[0]]
 
 
@@ -63,29 +62,29 @@ def test_demo_stays_on_track(demo_laps):
 
 def test_demo_sources_registered():
     import lapbench.sources.demo  # noqa: F401
-    assert isinstance(live_source("demo", Settings()), DemoLiveSource)
-    assert isinstance(geometry_provider("demo", Settings()), DemoGeometryProvider)
-    assert geometry_provider("demo", Settings()).get("demo_ring", "").name == "Demo Ring"
+    assert isinstance(live_source("demo"), DemoLiveSource)
+    assert isinstance(geometry_provider("demo"), DemoGeometryProvider)
+    assert geometry_provider("demo").get("demo_ring", "").name == "Demo Ring"
 
 
 @pytest.mark.skipif(find_ac_root() is None, reason="AC not installed")
 def test_demo_on_real_track(tmp_path):
-    laps = generate_demo_laps(LapStore(tmp_path), Settings(data_dir=tmp_path), laps=1,
+    laps = generate_demo_laps(LapStore(tmp_path), laps=1,
                               track="ks_brands_hatch", layout="gp")
     assert len(laps) == 1 and laps[0].meta.track == "ks_brands_hatch" and laps[0].meta.source == "demo"
 
 
 def test_back_to_back_demo_runs_keep_all_laps(tmp_path):
-    store, settings = LapStore(tmp_path), Settings(data_dir=tmp_path)
+    store = LapStore(tmp_path)
     from datetime import datetime
     same_second = lambda: datetime(2026, 10, 20, 12, 0, 0)  # noqa: E731
-    generate_demo_laps(store, settings, laps=2, now=same_second)
-    generate_demo_laps(store, settings, laps=2, seed=5, now=same_second)
+    generate_demo_laps(store, laps=2, now=same_second)
+    generate_demo_laps(store, laps=2, seed=5, now=same_second)
     assert len(store.list()) == 4
 
 
 def test_demo_has_lockups_and_wheelspin(tmp_path):
-    laps = generate_demo_laps(LapStore(tmp_path), Settings(data_dir=tmp_path), laps=4)
+    laps = generate_demo_laps(LapStore(tmp_path), laps=4)
     locked = spun = False
     for lap in laps:
         ch = lap.channels

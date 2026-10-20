@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 
 from helpers import make_channels, make_meta
-from lapbench.config import load_settings
 from lapbench.model import REQUIRED_CHANNELS, Lap, make_session_id
 from lapbench.storage import LapStore
 
@@ -74,18 +73,6 @@ def test_list_ignores_corrupt_file(tmp_path):
 def test_save_leaves_no_temp_files(tmp_path):
     LapStore(tmp_path).save(Lap(make_meta(), make_channels(10)))
     assert not list(tmp_path.rglob("*.tmp*"))
-
-
-def test_load_settings_defaults_and_overrides(tmp_path):
-    s = load_settings(tmp_path / "missing.toml", port=9000, host=None)
-    assert s.port == 9000 and s.host == "127.0.0.1" and s.source is None
-
-
-def test_load_settings_reads_toml(tmp_path):
-    cfg = tmp_path / "lapbench.toml"
-    cfg.write_text('data_dir = "laps_here"\nport = 9100\n\n[ac]\nroot = "D:/AC"\nsample_hz = 50\n', encoding="utf-8")
-    s = load_settings(cfg)
-    assert s.data_dir.name == "laps_here" and s.port == 9100 and s.plugin("ac") == {"root": "D:/AC", "sample_hz": 50}
 
 
 def test_new_session_id_never_reuses_existing(tmp_path):

@@ -4,7 +4,8 @@ from __future__ import annotations
 import logging
 from functools import lru_cache
 
-from ...config import Settings
+from pathlib import Path
+
 from ..base import Frame
 from . import install
 from .mapping import frame_from_pages
@@ -12,21 +13,16 @@ from .shm import SharedMemoryReader
 
 log = logging.getLogger(__name__)
 
-DEFAULT_SAMPLE_HZ = 60.0     # AC publishes at its physics rate (~333 Hz); 60 is plenty for lap analysis
-
-
-def ac_sample_hz(settings: Settings) -> float:
-    """Recording rate for AC: [ac] sample_hz in lapbench.toml, default 60."""
-    return float(settings.plugin("ac").get("sample_hz", DEFAULT_SAMPLE_HZ))
+SAMPLE_HZ = 60.0     # recording rate; AC publishes at its physics rate (~333 Hz), 60-120 is plenty
 
 
 class ACLiveSource:
     name = "ac"
+    sample_hz = SAMPLE_HZ
 
-    def __init__(self, settings: Settings, reader=None):
+    def __init__(self, reader=None, root: Path | None = None):
         self.reader = reader or SharedMemoryReader()
-        self.sample_hz = ac_sample_hz(settings)
-        self._root = install.configured_root(settings)
+        self._root = root or install.AC_ROOT
         self._root_resolved = self._root is not None
         self._names = lru_cache(maxsize=32)(self._lookup_names)
 

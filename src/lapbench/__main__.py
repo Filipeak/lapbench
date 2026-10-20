@@ -1,4 +1,8 @@
-"""Command line: lapbench <command> (or python -m lapbench <command>)."""
+"""Command line: lapbench <command> (or python -m lapbench <command>).
+
+Recording and analysis are separate processes that share nothing but the lap files in DATA_DIR:
+`lapbench record ac` writes a file per finished lap, `lapbench serve` reads whatever files exist.
+"""
 from __future__ import annotations
 
 import argparse
@@ -7,9 +11,13 @@ import sys
 import threading
 from pathlib import Path
 
-from .config import Settings, load_settings
 from .model import Lap
 from .storage import LapStore
+
+# Hardcoded on purpose (no config file). The project's own data folder, so `record` and `serve`
+# always meet in the same place whichever terminal or folder they are started from.
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+HOST, PORT = "127.0.0.1", 8765
 
 
 def fmt_lap_time(ms: int) -> str:
@@ -24,23 +32,16 @@ def describe_lap(lap: Lap) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from .sources import live_source_names, load_plugins, plugin_commands
+
+    load_plugins()
     p = argparse.ArgumentParser(prog="lapbench", description="Record, import and analyse racing laps.")
-    p.add_argument("--config", type=Path, default=Path("lapbench.toml"), help="settings file (optional)")
-    p.add_argument("--data-dir", type=Path, help="where laps are stored (default: data)")
     sub = p.add_subparsers(dest="command", required=True)
 
-    run = sub.add_parser("run", help="record laps in the background and serve the web app")
-    run.add_argument("--source", help="live source (default: `source` in the settings file)")
-    run.add_argument("--no-browser", action="store_true")
-    run.add_argument("--host")
-    run.add_argument("--port", type=int)
+    rec = sub.add_parser("record", aliases=["recorder"], help="record laps from a live source into the data folder")
+    rec.add_argument("source", help=f"live source plugin ({', '.join(live_source_names())})")
 
-    rec = sub.add_parser("record", help="only record laps")
-    rec.add_argument("--source", help="live source (default: `source` in the settings file)")
-
-    serve = sub.add_parser("serve", help="only serve the web app")
-    serve.add_argument("--host")
-    serve.add_argument("--port", type=int)
+    sub.add_parser("serve", help="serve the web app; it picks up new lap files as they appear")
 
     demo = sub.add_parser("demo", help="generate synthetic demo laps")
     demo.add_argument("--laps", type=int, default=5)
@@ -55,18 +56,11 @@ def build_parser() -> argparse.ArgumentParser:
     imp.add_argument("--layout")
     imp.add_argument("--car")
 
-    from .sources import load_plugins, plugin_commands
-    load_plugins()
     for cmd in plugin_commands():
         cp = sub.add_parser(cmd.name, help=cmd.help)
         cmd.configure(cp)
         cp.set_defaults(plugin_run=cmd.run)
     return p
-
-
-def _settings(args) -> Settings:
-    return load_settings(args.config, data_dir=args.data_dir, host=getattr(args, "host", None),
-                         port=getattr(args, "port", None))
 
 
 def _make_recorder(store: LapStore, source):
@@ -80,33 +74,18 @@ def _make_recorder(store: LapStore, source):
     return LapRecorder(on_lap, sample_hz=source.sample_hz, new_session_id=store.new_session_id)
 
 
-def _live_source(args, settings: Settings):
-    """The live source named by --source or the settings file; None (after an error message) if unset."""
-    from .sources import live_source, live_source_names, load_plugins
-
-    load_plugins()
-    name = args.source or settings.source
-    if not name:
-        print(f"no live source: pass --source or set source in {args.config} "
-              f"(available: {', '.join(live_source_names())})", file=sys.stderr)
-        return None, None
-    try:
-        return name, live_source(name, settings)
-    except ValueError as exc:
-        print(exc, file=sys.stderr)
-        return None, None
-
-
 def cmd_record(args) -> int:
     from .recorder import run_recorder
+    from .sources import live_source
 
-    settings = _settings(args)
-    name, source = _live_source(args, settings)
-    if source is None:
+    try:
+        source = live_source(args.source)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
         return 2
-    recorder = _make_recorder(LapStore(settings.data_dir), source)
+    recorder = _make_recorder(LapStore(DATA_DIR), source)
     stop = threading.Event()
-    print(f"recording from {name} into {settings.data_dir} - drive! (Ctrl+C to stop)", flush=True)
+    print(f"recording from {args.source} into {DATA_DIR} - drive! (Ctrl+C to stop)", flush=True)
     try:
         run_recorder(source, recorder, source.sample_hz, stop)
     except KeyboardInterrupt:
@@ -117,36 +96,14 @@ def cmd_record(args) -> int:
     return 0
 
 
-def cmd_demo(args) -> int:
-    from .sources.demo import generate_demo_laps
-
-    settings = _settings(args)
-    laps = generate_demo_laps(LapStore(settings.data_dir), settings, laps=args.laps, track=args.track,
-                              layout=args.layout, seed=args.seed)
-    for lap in laps:
-        print(describe_lap(lap), flush=True)
-    print(f"{len(laps)} demo laps saved to {settings.data_dir}", flush=True)
-    return 0
-
-
-def _serve(settings: Settings, store: LapStore, open_browser: bool = False):
+def cmd_serve(args) -> int:
     from werkzeug.serving import make_server
 
     from .server import create_app
 
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
-    server = make_server(settings.host, settings.port, create_app(store, settings), threaded=True)
-    url = f"http://{settings.host}:{settings.port}/"
-    print(f"lapbench is running at {url}  (Ctrl+C to stop)", flush=True)
-    if open_browser:
-        import webbrowser
-        webbrowser.open(url)
-    return server
-
-
-def cmd_serve(args) -> int:
-    settings = _settings(args)
-    server = _serve(settings, LapStore(settings.data_dir))
+    server = make_server(HOST, PORT, create_app(LapStore(DATA_DIR)), threaded=True)
+    print(f"lapbench is running at http://{HOST}:{PORT}/  (laps from {DATA_DIR}; Ctrl+C to stop)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -156,39 +113,20 @@ def cmd_serve(args) -> int:
     return 0
 
 
-def cmd_run(args) -> int:
-    from .recorder import run_recorder
+def cmd_demo(args) -> int:
+    from .sources.demo import generate_demo_laps
 
-    settings = _settings(args)
-    store = LapStore(settings.data_dir)
-    name, source = _live_source(args, settings)
-    if source is None:
-        return 2
-    recorder = _make_recorder(store, source)
-    stop = threading.Event()
-    thread = threading.Thread(target=run_recorder, args=(source, recorder, source.sample_hz, stop),
-                              name="recorder", daemon=True)
-    thread.start()
-    print(f"recording from {name} into {settings.data_dir}", flush=True)
-    server = _serve(settings, store, open_browser=not args.no_browser)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        stop.set()
-        thread.join(timeout=3)
-        source.close()
-        server.server_close()
+    laps = generate_demo_laps(LapStore(DATA_DIR), laps=args.laps, track=args.track, layout=args.layout, seed=args.seed)
+    for lap in laps:
+        print(describe_lap(lap), flush=True)
+    print(f"{len(laps)} demo laps saved to {DATA_DIR}", flush=True)
     return 0
 
 
 def cmd_import(args) -> int:
-    from .sources import importer_for, load_plugins
+    from .sources import importer_for
 
-    settings = _settings(args)
-    load_plugins()
-    store = LapStore(settings.data_dir)
+    store = LapStore(DATA_DIR)
     try:
         importer = importer_for(args.file)
         laps = importer.load(args.file, source=args.source, track=args.track, layout=args.layout, car=args.car)
@@ -201,19 +139,15 @@ def cmd_import(args) -> int:
     return 0
 
 
-COMMANDS = {"record": cmd_record, "demo": cmd_demo, "serve": cmd_serve, "run": cmd_run, "import": cmd_import}
+COMMANDS = {"record": cmd_record, "recorder": cmd_record, "serve": cmd_serve, "demo": cmd_demo, "import": cmd_import}
 
 
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     args = build_parser().parse_args(argv)
     if hasattr(args, "plugin_run"):
-        return args.plugin_run(args, _settings(args))
-    handler = COMMANDS.get(args.command)
-    if handler is None:
-        print(f"'{args.command}' is not implemented yet", file=sys.stderr)
-        return 2
-    return handler(args)
+        return args.plugin_run(args)
+    return COMMANDS[args.command](args)
 
 
 if __name__ == "__main__":

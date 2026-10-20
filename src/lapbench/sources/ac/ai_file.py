@@ -13,7 +13,6 @@ from pathlib import Path
 import numpy as np
 
 from ...analysis import track_edges
-from ...config import Settings
 from ..base import TrackGeometry
 from . import install
 
@@ -56,8 +55,8 @@ def ai_edges(ai: AiLine) -> tuple[np.ndarray, np.ndarray] | None:
 
 
 class ACGeometryProvider:
-    def __init__(self, settings: Settings):
-        self._root = install.configured_root(settings)
+    def __init__(self, root: Path | None = None):
+        self._root = root or install.AC_ROOT
         self._root_resolved = self._root is not None
         self._cache: dict[tuple[str, str], TrackGeometry | None] = {}
 

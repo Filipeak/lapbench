@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 
 from lapbench.__main__ import main
-from lapbench.config import Settings
 from lapbench.server import create_app
 from lapbench.sources.base import TrackGeometry
 from lapbench.sources.demo import DemoGeometryProvider, generate_demo_laps
@@ -16,13 +15,13 @@ Q = "source=demo&track=demo_ring&layout=&car=demo_car"
 @pytest.fixture(scope="module")
 def demo_root(tmp_path_factory):
     root = tmp_path_factory.mktemp("srv")
-    generate_demo_laps(LapStore(root), Settings(data_dir=root), laps=2)
+    generate_demo_laps(LapStore(root), laps=2)
     return root
 
 
 @pytest.fixture
 def client(demo_root):
-    return create_app(LapStore(demo_root), Settings(data_dir=demo_root)).test_client()
+    return create_app(LapStore(demo_root)).test_client()
 
 
 def strict(resp):
@@ -94,7 +93,7 @@ def test_geometry_without_edges(client, monkeypatch):
 
 
 def test_empty_store_returns_empty_lists(tmp_path):
-    c = create_app(LapStore(tmp_path), Settings(data_dir=tmp_path)).test_client()
+    c = create_app(LapStore(tmp_path)).test_client()
     assert strict(c.get("/api/tracks")) == []
     assert strict(c.get(f"/api/laps?{Q}")) == {"sessions": [], "laps": []}
 
@@ -103,11 +102,12 @@ def test_index_served(client):
     assert b'id="plots"' in client.get("/").data
 
 
-def test_cli_import_saves_lap(tmp_path):
+def test_cli_import_saves_lap(tmp_path, monkeypatch):
     csv = tmp_path / "lap.csv"
     csv.write_text("time,speed,throttle,brake,steer,gear,rpm,x,y,z\n0,50,1,0,0,2,4000,0,0,0\n"
                    "1,50,1,0,0,2,4000,14,0,0\n", encoding="utf-8")
-    assert main(["--data-dir", str(tmp_path / "d"), "import", str(csv), "--track", "spa"]) == 0
+    monkeypatch.setattr("lapbench.__main__.DATA_DIR", tmp_path / "d")
+    assert main(["import", str(csv), "--track", "spa"]) == 0
     (m,) = LapStore(tmp_path / "d").list()
     assert (m.source, m.track) == ("csv", "spa")
 
@@ -124,5 +124,5 @@ def test_lap_data_only_present_channels(tmp_path):
     store = LapStore(tmp_path)
     lap = Lap(make_meta(), {k: np.linspace(0, 1, 30) for k in REQUIRED_CHANNELS})
     store.save(lap)
-    c = create_app(store, Settings(data_dir=tmp_path)).test_client()
+    c = create_app(store).test_client()
     assert set(strict(c.get(f"/api/laps/{lap.meta.id}/data"))["channels"]) == set(REQUIRED_CHANNELS)

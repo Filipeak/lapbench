@@ -19,7 +19,6 @@ from pathlib import Path
 
 from werkzeug.serving import make_server
 
-from lapbench.config import Settings
 from lapbench.server import create_app
 from lapbench.sources import load_plugins
 from lapbench.sources.csv_import import CsvImporter
@@ -154,15 +153,14 @@ def main() -> int:
         return 0
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        settings = Settings(data_dir=root)
         mode = "empty" if args.empty else "csv" if args.csv_minimal else "demo"
         if mode == "demo":
-            generate_demo_laps(LapStore(root), settings, laps=3, track=args.track, layout=args.layout)
+            generate_demo_laps(LapStore(root), laps=3, track=args.track, layout=args.layout)
         elif mode == "csv":
             load_plugins()
             for lap in CsvImporter().load(write_minimal_csv(root / "gps.csv"), track="gps_test"):
                 LapStore(root).save(lap)
-        server = make_server("127.0.0.1", 0, create_app(LapStore(root), settings), threaded=True)
+        server = make_server("127.0.0.1", 0, create_app(LapStore(root)), threaded=True)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = f"http://127.0.0.1:{server.server_port}/"
         common = [edge, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--virtual-time-budget=10000",

@@ -11,7 +11,6 @@ from typing import Callable
 import numpy as np
 
 from ..analysis import loop_normals, track_edges
-from ..config import Settings
 from ..model import Lap
 from ..recorder import LapRecorder
 from ..storage import LapStore
@@ -121,7 +120,7 @@ class _LapProfile:
 class DemoLiveSource:
     name = "demo"
 
-    def __init__(self, geometry: TrackGeometry, laps: int = 5, hz: float = 60.0, seed: int = 0,
+    def __init__(self, geometry: TrackGeometry, laps: int = 5, hz: float = DEFAULT_SAMPLE_HZ, seed: int = 0,
                  track: str = "demo_ring", layout: str = ""):
         self.geometry, self.laps, self.hz = geometry, laps, hz
         self.sample_hz = hz
@@ -200,30 +199,23 @@ class DemoLiveSource:
 class DemoGeometryProvider:
     """demo_ring is built in; any other track borrows geometry from whichever source knows it."""
 
-    def __init__(self, settings: Settings):
-        self.settings = settings
 
     def get(self, track: str, layout: str) -> TrackGeometry | None:
         if track == "demo_ring":
             return demo_ring_geometry()
         load_plugins()
-        for source, provider in geometry_providers(self.settings):
+        for source, provider in geometry_providers():
             if source != "demo" and (geometry := provider.get(track, layout)) is not None:
                 return geometry
         return None
 
 
-def demo_sample_hz(settings: Settings) -> float:
-    """[demo] sample_hz in lapbench.toml, default 60."""
-    return float(settings.plugin("demo").get("sample_hz", DEFAULT_SAMPLE_HZ))
-
-
-def generate_demo_laps(store: LapStore, settings: Settings, laps: int = 5, track: str = "demo_ring",
+def generate_demo_laps(store: LapStore, laps: int = 5, track: str = "demo_ring",
                        layout: str = "", seed: int = 0, now: Callable[[], datetime] = datetime.now) -> list[Lap]:
-    geometry = DemoGeometryProvider(settings).get(track, layout)
+    geometry = DemoGeometryProvider().get(track, layout)
     if geometry is None:
         raise ValueError(f"no track geometry for {track!r} {layout!r}")
-    source = DemoLiveSource(geometry, laps, demo_sample_hz(settings), seed, track, layout)
+    source = DemoLiveSource(geometry, laps, DEFAULT_SAMPLE_HZ, seed, track, layout)
     saved: list[Lap] = []
 
     def on_lap(lap: Lap) -> None:
@@ -238,5 +230,5 @@ def generate_demo_laps(store: LapStore, settings: Settings, laps: int = 5, track
 
 
 register_source_info("demo", "Demo")
-register_live_source("demo")(lambda settings: DemoLiveSource(demo_ring_geometry(), hz=demo_sample_hz(settings)))
+register_live_source("demo")(lambda: DemoLiveSource(demo_ring_geometry()))
 register_geometry("demo")(DemoGeometryProvider)

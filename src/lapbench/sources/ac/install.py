@@ -6,10 +6,9 @@ import re
 from pathlib import Path
 
 
-def configured_root(settings) -> Path | None:
-    """The AC install folder from the [ac] section of lapbench.toml (`root = "..."`), if set."""
-    root = settings.plugin("ac").get("root")
-    return Path(root) if root else None
+# The AC install folder. None = find it through Steam (registry + library folders).
+# Set it here, e.g. Path(r"D:\Programs\Steam\steamapps\common\assettocorsa"), if detection fails.
+AC_ROOT: Path | None = None
 
 
 def _steam_path() -> Path | None:

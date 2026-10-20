@@ -1,7 +1,6 @@
 from pathlib import Path
 
 from helpers import ac_pages
-from lapbench.config import Settings
 from lapbench.sources import live_source
 from lapbench.sources.ac import install
 from lapbench.sources.ac.live import ACLiveSource
@@ -113,7 +112,7 @@ def test_live_source_polls_reader_with_names(tmp_path):
     ui.mkdir(parents=True)
     (ui / "ui_car.json").write_text('{"name": "Car C"}', encoding="utf-8")
     reader = FakeReader(ac_pages(status=2, track="t", carModel="c"))
-    src = ACLiveSource(Settings(plugins={"ac": {"root": str(tmp_path)}}), reader=reader)
+    src = ACLiveSource(reader=reader, root=tmp_path)
     f = src.poll()
     assert f.session.car_name == "Car C" and f.session.track_name is None
     src.close()
@@ -127,12 +126,12 @@ def test_live_source_returns_none_when_reader_fails():
 
         def close(self):
             pass
-    assert ACLiveSource(Settings(), reader=Broken()).poll() is None
+    assert ACLiveSource(reader=Broken()).poll() is None
 
 
 def test_ac_live_source_registered():
     import lapbench.sources.ac  # noqa: F401  (registers the plugin)
-    assert isinstance(live_source("ac", Settings()), ACLiveSource)
+    assert isinstance(live_source("ac"), ACLiveSource)
 
 
 def test_frame_wheel_speeds():
