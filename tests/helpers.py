@@ -41,7 +41,7 @@ def synthetic_frames(start_pos=0.98, laps=1.3, hz=60, L=1000.0, lap_s=60.0, pit=
     tl = L if track_length == "L" else track_length
     s, driven, t, drive_t = start_pos, 0.0, 0.0, 0.0
     prev_completed = int(np.floor(s - skew * step))
-    last_inc_drive_t, last_lap_ms, pending = 0.0, None, None
+    last_inc_drive_t, last_lap_ms, pending, had_inc = 0.0, None, None, False
     done = set()
 
     def once(name, at):
@@ -62,15 +62,17 @@ def synthetic_frames(start_pos=0.98, laps=1.3, hz=60, L=1000.0, lap_s=60.0, pit=
         if restart_at is not None and once("restart", restart_at):
             s = start_pos
             prev_completed = int(np.floor(s - skew * step))
-            last_lap_ms, pending, last_inc_drive_t = None, None, drive_t
+            last_lap_ms, pending, last_inc_drive_t, had_inc = None, None, drive_t, False
         t += 1 / hz
         drive_t += 1 / hz
         s += step
         driven += step
         completed = int(np.floor(s - skew * step))
         if completed > prev_completed:
-            pending = (drive_t + last_lap_delay, round((drive_t - last_inc_drive_t) * 1000))
-            last_inc_drive_t = drive_t
+            # like the real game: an exact time for full laps, elapsed time for the first segment
+            official = round(lap_s * 1000) if had_inc else round((drive_t - last_inc_drive_t) * 1000)
+            pending = (drive_t + last_lap_delay, official)
+            last_inc_drive_t, had_inc = drive_t, True
         prev_completed = completed
         if pending and drive_t >= pending[0]:
             last_lap_ms, pending = pending[1], None
@@ -121,3 +123,14 @@ def ac_pages(**fields) -> tuple[bytes, bytes, bytes]:
             else:
                 setattr(page, name, value)
     return tuple(bytes(p) for p in pages)
+
+
+def frame_to_pages(frame, track="t", car="c") -> tuple[bytes, bytes, bytes]:
+    """The AC pages that would produce `frame` (used to build synthetic probe captures)."""
+    return ac_pages(
+        status=2 if frame.live else 3, completedLaps=frame.completed_laps, iLastTime=frame.last_lap_ms or 0,
+        normalizedCarPosition=frame.norm_pos, carCoordinates=(frame.x, frame.y, frame.z),
+        speedKmh=frame.speed, gas=frame.throttle, brake=frame.brake, steerAngle=frame.steer,
+        gear=frame.gear + 1, rpms=int(frame.rpm), isInPitLane=int(frame.in_pit_lane),
+        numberOfTyresOut=4 if frame.off_track else 0, trackSPlineLength=frame.track_length or 0.0,
+        track=track, carModel=car)

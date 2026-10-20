@@ -1,0 +1,132 @@
+"""Command line: python -m telemetry <command>."""
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+import threading
+from pathlib import Path
+
+from .config import Settings, load_settings
+from .model import Lap
+from .storage import LapStore
+
+
+def fmt_lap_time(ms: int) -> str:
+    minutes, rest = divmod(ms, 60_000)
+    return f"{minutes}:{rest / 1000:06.3f}"
+
+
+def describe_lap(lap: Lap) -> str:
+    m = lap.meta
+    flags = ["valid" if m.valid else "cut"] + (["out lap"] if m.out_lap else []) + (["in lap"] if m.in_lap else [])
+    return f"saved lap {m.lap_number:<3} {fmt_lap_time(m.lap_time_ms)}  {', '.join(flags)}"
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="python -m telemetry", description="Record and analyse sim racing laps.")
+    p.add_argument("--config", type=Path, default=Path("telemetry.toml"), help="settings file (optional)")
+    p.add_argument("--data-dir", type=Path, help="where laps are stored (default: data)")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    run = sub.add_parser("run", help="record laps in the background and serve the web app")
+    run.add_argument("--source", default="ac")
+    run.add_argument("--no-browser", action="store_true")
+    run.add_argument("--host")
+    run.add_argument("--port", type=int)
+
+    rec = sub.add_parser("record", help="only record laps")
+    rec.add_argument("--source", default="ac")
+
+    serve = sub.add_parser("serve", help="only serve the web app")
+    serve.add_argument("--host")
+    serve.add_argument("--port", type=int)
+
+    probe = sub.add_parser("probe", help="capture raw AC shared memory to a file")
+    probe.add_argument("--out", type=Path, required=True)
+    probe.add_argument("--seconds", type=float)
+
+    demo = sub.add_parser("demo", help="generate synthetic demo laps")
+    demo.add_argument("--laps", type=int, default=5)
+    demo.add_argument("--track", default="demo_ring")
+    demo.add_argument("--layout", default="")
+    demo.add_argument("--seed", type=int, default=0)
+
+    imp = sub.add_parser("import", help="import laps from a file")
+    imp.add_argument("file", type=Path)
+    imp.add_argument("--game")
+    imp.add_argument("--track")
+    imp.add_argument("--layout")
+    imp.add_argument("--car")
+    return p
+
+
+def _settings(args) -> Settings:
+    return load_settings(args.config, data_dir=args.data_dir, host=getattr(args, "host", None),
+                         port=getattr(args, "port", None))
+
+
+def _make_recorder(store: LapStore, settings: Settings):
+    from .recorder import LapRecorder
+
+    def on_lap(lap: Lap) -> None:
+        store.save(lap)
+        print(describe_lap(lap), flush=True)
+
+    return LapRecorder(on_lap, sample_hz=settings.sample_hz)
+
+
+def cmd_record(args) -> int:
+    from .recorder import run_recorder
+    from .sources import live_source, load_builtin_plugins
+
+    settings = _settings(args)
+    load_builtin_plugins()
+    source = live_source(args.source, settings)
+    recorder = _make_recorder(LapStore(settings.data_dir), settings)
+    stop = threading.Event()
+    print(f"recording from {args.source} into {settings.data_dir} - drive! (Ctrl+C to stop)", flush=True)
+    try:
+        run_recorder(source, recorder, settings.sample_hz, stop)
+    except KeyboardInterrupt:
+        stop.set()
+        recorder.flush()
+    finally:
+        source.close()
+    return 0
+
+
+def cmd_probe(args) -> int:
+    from .probe import capture
+    from .sources.ac.shm import SharedMemoryReader
+
+    settings = _settings(args)
+    stop = threading.Event()
+    reader = SharedMemoryReader()
+    print(f"capturing AC shared memory to {args.out} (Ctrl+C to stop)", flush=True)
+    count = 0
+    try:
+        count = capture(reader, args.out, args.seconds, hz=settings.sample_hz, stop=stop)
+    except KeyboardInterrupt:
+        stop.set()
+    finally:
+        reader.close()
+    print(f"done{f': {count} records' if count else ''}", flush=True)
+    return 0
+
+
+COMMANDS = {"record": cmd_record, "probe": cmd_probe}
+
+
+def main(argv=None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    args = build_parser().parse_args(argv)
+    handler = COMMANDS.get(args.command)
+    if handler is None:
+        print(f"'{args.command}' is not implemented yet", file=sys.stderr)
+        return 2
+    return handler(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

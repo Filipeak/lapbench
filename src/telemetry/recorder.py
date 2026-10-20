@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import logging
 import math
+import threading
+import time
 from datetime import datetime, timedelta
 from typing import Callable
 
@@ -10,7 +12,7 @@ import numpy as np
 
 from .analysis import integrate_distance, lap_distance
 from .model import CHANNELS, Lap, LapMeta, make_session_id
-from .sources.base import Frame, SessionKey
+from .sources.base import Frame, LiveSource, SessionKey
 
 log = logging.getLogger(__name__)
 
@@ -169,3 +171,27 @@ class LapRecorder:
             track_name=session.track_name, car_name=session.car_name,
         )
         return Lap(meta, ch)
+
+
+def run_recorder(source: LiveSource, recorder: LapRecorder, hz: float, stop: threading.Event,
+                 sleep: Callable[[float], object] | None = None, clock: Callable[[], float] = time.perf_counter) -> None:
+    """Poll `source` at a fixed rate until `stop` is set. Waits (1 s polls) while the sim is not running."""
+    sleep = sleep or stop.wait
+    period = 1.0 / hz
+    next_tick = clock()
+    while not stop.is_set():
+        try:
+            frame = source.poll()
+        except Exception:
+            log.exception("live source %s failed; treating as not running", getattr(source, "name", "?"))
+            frame = None
+        now = clock()
+        recorder.feed(frame, now)
+        if frame is None:
+            next_tick = now + 1.0
+        else:
+            next_tick = max(next_tick + period, now)    # never try to catch up after a stall
+        delay = next_tick - clock()
+        if delay > 0:
+            sleep(delay)
+    recorder.flush()
