@@ -102,3 +102,20 @@ def test_registry_roundtrip():
     assert importer_for(Path("x.fake")).name == "fake"
     with pytest.raises(ValueError):
         importer_for(Path("x.nope"))
+
+
+def test_recorders_sharing_a_store_never_collide(tmp_path):
+    from datetime import datetime
+
+    from helpers import synthetic_frames
+    from telemetry.recorder import LapRecorder
+    from telemetry.storage import LapStore
+
+    store = LapStore(tmp_path)
+    for _ in range(2):
+        rec = LapRecorder(store.save, now=lambda: datetime(2026, 10, 20, 12, 0, 0),
+                          new_session_id=store.new_session_id)
+        for frame, t in synthetic_frames(laps=1.2):
+            rec.feed(frame, t)
+        rec.flush()
+    assert len(store.list()) == 2

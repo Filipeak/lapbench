@@ -48,7 +48,8 @@ class _LapBuffer:
 class LapRecorder:
     def __init__(self, on_lap: Callable[[Lap], None], sample_hz: float = 60.0, clock_cap: float = 0.25,
                  finalize_delay: float = 0.5, teleport_m: float = 50.0, gone_timeout: float = 2.0,
-                 now: Callable[[], datetime] = datetime.now):
+                 now: Callable[[], datetime] = datetime.now,
+                 new_session_id: Callable[[str, datetime], str] = make_session_id):
         self.on_lap = on_lap
         self.sample_hz = sample_hz
         self.clock_cap = clock_cap
@@ -56,6 +57,7 @@ class LapRecorder:
         self.teleport_m = teleport_m
         self.gone_timeout = gone_timeout
         self.now = now
+        self.new_session_id = new_session_id
         self._session: SessionKey | None = None
         self._session_id: str | None = None
         self._session_started: datetime | None = None
@@ -114,10 +116,10 @@ class LapRecorder:
     # -- session handling ---------------------------------------------------------------------
     def _start_session(self, frame: Frame) -> None:
         started = self.now().replace(microsecond=0)
-        session_id = make_session_id(frame.session.game, started)
+        session_id = self.new_session_id(frame.session.game, started)
         while session_id == self._session_id:      # two sessions within one second
             started += timedelta(seconds=1)
-            session_id = make_session_id(frame.session.game, started)
+            session_id = self.new_session_id(frame.session.game, started)
         self._session, self._session_id, self._session_started = frame.session, session_id, started
         self._prev_completed = None
         self._open = None

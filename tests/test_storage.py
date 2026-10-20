@@ -86,3 +86,10 @@ def test_load_settings_reads_toml(tmp_path):
     cfg.write_text('data_dir = "laps_here"\nac_root = "D:/AC"\nsample_hz = 50\n', encoding="utf-8")
     s = load_settings(cfg)
     assert s.data_dir.name == "laps_here" and str(s.ac_root).replace("\\", "/") == "D:/AC" and s.sample_hz == 50
+
+
+def test_new_session_id_never_reuses_existing(tmp_path):
+    store = LapStore(tmp_path)
+    t = datetime(2026, 10, 20, 14, 32, 5)
+    a, b = store.new_session_id("ac", t), store.new_session_id("ac", t)
+    assert a == "ac-20261020-143205" and b == "ac-20261020-143206"

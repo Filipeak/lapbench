@@ -73,7 +73,7 @@ def _make_recorder(store: LapStore, settings: Settings):
         store.save(lap)
         print(describe_lap(lap), flush=True)
 
-    return LapRecorder(on_lap, sample_hz=settings.sample_hz)
+    return LapRecorder(on_lap, sample_hz=settings.sample_hz, new_session_id=store.new_session_id)
 
 
 def cmd_record(args) -> int:
@@ -127,7 +127,80 @@ def cmd_demo(args) -> int:
     return 0
 
 
-COMMANDS = {"record": cmd_record, "probe": cmd_probe, "demo": cmd_demo}
+def _serve(settings: Settings, store: LapStore, open_browser: bool = False):
+    from werkzeug.serving import make_server
+
+    from .server import create_app
+
+    logging.getLogger("werkzeug").setLevel(logging.WARNING)
+    server = make_server(settings.host, settings.port, create_app(store, settings), threaded=True)
+    url = f"http://{settings.host}:{settings.port}/"
+    print(f"AC Telemetry is running at {url}  (Ctrl+C to stop)", flush=True)
+    if open_browser:
+        import webbrowser
+        webbrowser.open(url)
+    return server
+
+
+def cmd_serve(args) -> int:
+    settings = _settings(args)
+    server = _serve(settings, LapStore(settings.data_dir))
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+def cmd_run(args) -> int:
+    from .recorder import run_recorder
+    from .sources import live_source, load_builtin_plugins
+
+    settings = _settings(args)
+    store = LapStore(settings.data_dir)
+    load_builtin_plugins()
+    source = live_source(args.source, settings)
+    recorder = _make_recorder(store, settings)
+    stop = threading.Event()
+    thread = threading.Thread(target=run_recorder, args=(source, recorder, settings.sample_hz, stop),
+                              name="recorder", daemon=True)
+    thread.start()
+    print(f"recording from {args.source} into {settings.data_dir}", flush=True)
+    server = _serve(settings, store, open_browser=not args.no_browser)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        stop.set()
+        thread.join(timeout=3)
+        source.close()
+        server.server_close()
+    return 0
+
+
+def cmd_import(args) -> int:
+    from .sources import importer_for, load_builtin_plugins
+
+    settings = _settings(args)
+    load_builtin_plugins()
+    store = LapStore(settings.data_dir)
+    try:
+        importer = importer_for(args.file)
+        laps = importer.load(args.file, game=args.game, track=args.track, layout=args.layout, car=args.car)
+    except (OSError, ValueError) as exc:
+        print(f"cannot import {args.file}: {exc}", file=sys.stderr)
+        return 1
+    for lap in laps:
+        store.save(lap)
+        print(describe_lap(lap), flush=True)
+    return 0
+
+
+COMMANDS = {"record": cmd_record, "probe": cmd_probe, "demo": cmd_demo, "serve": cmd_serve, "run": cmd_run,
+            "import": cmd_import}
 
 
 def main(argv=None) -> int:

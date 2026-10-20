@@ -73,3 +73,12 @@ def test_demo_on_real_track(tmp_path):
     laps = generate_demo_laps(LapStore(tmp_path), Settings(data_dir=tmp_path), laps=1,
                               track="ks_brands_hatch", layout="gp")
     assert len(laps) == 1 and laps[0].meta.track == "ks_brands_hatch" and laps[0].meta.game == "demo"
+
+
+def test_back_to_back_demo_runs_keep_all_laps(tmp_path):
+    store, settings = LapStore(tmp_path), Settings(data_dir=tmp_path)
+    from datetime import datetime
+    same_second = lambda: datetime(2026, 10, 20, 12, 0, 0)  # noqa: E731
+    generate_demo_laps(store, settings, laps=2, now=same_second)
+    generate_demo_laps(store, settings, laps=2, seed=5, now=same_second)
+    assert len(store.list()) == 4

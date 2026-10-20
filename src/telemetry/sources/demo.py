@@ -5,6 +5,8 @@ Demo laps are stored under game "demo" so they never mix with real laps or perso
 from __future__ import annotations
 
 from bisect import bisect_right
+from datetime import datetime
+from typing import Callable
 
 import numpy as np
 
@@ -185,7 +187,7 @@ class DemoGeometryProvider:
 
 
 def generate_demo_laps(store: LapStore, settings: Settings, laps: int = 5, track: str = "demo_ring",
-                       layout: str = "", seed: int = 0) -> list[Lap]:
+                       layout: str = "", seed: int = 0, now: Callable[[], datetime] = datetime.now) -> list[Lap]:
     geometry = DemoGeometryProvider(settings).get(track, layout)
     if geometry is None:
         raise ValueError(f"no track geometry for {track!r} {layout!r}")
@@ -196,7 +198,7 @@ def generate_demo_laps(store: LapStore, settings: Settings, laps: int = 5, track
         store.save(lap)
         saved.append(lap)
 
-    recorder = LapRecorder(on_lap, sample_hz=settings.sample_hz)
+    recorder = LapRecorder(on_lap, sample_hz=settings.sample_hz, now=now, new_session_id=store.new_session_id)
     while (frame := source.poll()) is not None:
         recorder.feed(frame, source.t)
     recorder.flush()

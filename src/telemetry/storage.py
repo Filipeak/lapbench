@@ -4,11 +4,12 @@ from __future__ import annotations
 import json
 import logging
 import os
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
 
-from .model import FORMAT_VERSION, Lap, LapMeta
+from .model import FORMAT_VERSION, Lap, LapMeta, make_session_id
 
 log = logging.getLogger(__name__)
 
@@ -21,6 +22,16 @@ class LapStore:
 
     def _path(self, session_id: str, lap_number: int) -> Path:
         return self.laps_dir / session_id / f"lap_{lap_number:03d}.npz"
+
+    def new_session_id(self, game: str, started: datetime) -> str:
+        """A session id no other session in this store uses; reserved atomically by creating its folder."""
+        while True:
+            session_id = make_session_id(game, started)
+            try:
+                (self.laps_dir / session_id).mkdir(parents=True, exist_ok=False)
+                return session_id
+            except FileExistsError:
+                started += timedelta(seconds=1)
 
     def save(self, lap: Lap) -> Path:
         path = self._path(lap.meta.session_id, lap.meta.lap_number)
