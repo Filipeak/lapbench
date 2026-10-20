@@ -82,3 +82,17 @@ def test_back_to_back_demo_runs_keep_all_laps(tmp_path):
     generate_demo_laps(store, settings, laps=2, now=same_second)
     generate_demo_laps(store, settings, laps=2, seed=5, now=same_second)
     assert len(store.list()) == 4
+
+
+def test_demo_has_lockups_and_wheelspin(tmp_path):
+    laps = generate_demo_laps(LapStore(tmp_path), Settings(data_dir=tmp_path), laps=4)
+    locked = spun = False
+    for lap in laps:
+        ch = lap.channels
+        front = np.minimum(ch["wheel_fl"], ch["wheel_fr"]) / ch["speed"]
+        rear = np.maximum(ch["wheel_rl"], ch["wheel_rr"]) / ch["speed"]
+        locked |= bool(np.any((front < 0.75) & (ch["brake"] > 0.85)))
+        spun |= bool(np.any(rear > 1.03))
+        steady = (ch["brake"] < 0.05) & (ch["throttle"] < 0.95)
+        assert np.median(front[steady]) == pytest.approx(1.0, abs=0.01)
+    assert locked and spun

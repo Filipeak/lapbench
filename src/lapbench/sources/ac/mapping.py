@@ -4,6 +4,7 @@ Unverified until checked against a live capture (plan Task 12):
 - steerAngle is the normalised steering input (-1..1)
 - gear is offset by one (0 = R, 1 = N, 2 = 1st)
 - a lap counts as cut once CUT_TYRES_OUT or more wheels are off track (AC's "two wheels on track")
+- wheel linear speed = |wheelAngularSpeed| (rad/s) * tyreRadius (m), wheel order FL, FR, RL, RR
 """
 from __future__ import annotations
 
@@ -34,10 +35,14 @@ def frame_from_pages(phys: bytes, graph: bytes, static: bytes, names: NamesLooku
         track_name=track_name, car_name=car_name,
     )
     x, y, z = g.carCoordinates
+    radii = list(s.tyreRadius)
+    wheels = (tuple(abs(w) * r * 3.6 for w, r in zip(p.wheelAngularSpeed, radii))
+              if any(r > 0 for r in radii) else None)
     return Frame(
         live=g.status == AC_LIVE, session=session, completed_laps=g.completedLaps,
         last_lap_ms=g.iLastTime or None, in_pit_lane=bool(g.isInPitLane or g.isInPit),
         off_track=p.numberOfTyresOut >= CUT_TYRES_OUT, norm_pos=g.normalizedCarPosition,
         track_length=s.trackSPlineLength or None, speed=p.speedKmh, throttle=p.gas, brake=p.brake,
         steer=p.steerAngle * STEER_SCALE, gear=p.gear - GEAR_OFFSET, rpm=float(p.rpms), x=x, y=y, z=z,
+        wheel_speeds=wheels,
     )

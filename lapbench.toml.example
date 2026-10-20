@@ -3,6 +3,9 @@
 # Where recorded laps are stored (one .npz file per lap).
 data_dir = "data"
 
+# Live source used by `lapbench run` / `lapbench record` (a plugin in src/lapbench/sources/).
+source = "ac"
+
 # Assetto Corsa install folder. Leave out to auto-detect it from Steam.
 # ac_root = "D:/Programs/Steam/steamapps/common/assettocorsa"
 

@@ -15,7 +15,7 @@ from ..config import Settings
 from ..model import Lap
 from ..recorder import LapRecorder
 from ..storage import LapStore
-from . import geometry_provider, load_builtin_plugins, register_geometry, register_live_source
+from . import geometry_provider, load_plugins, register_geometry, register_live_source, register_source_info
 from .base import Frame, SessionKey, TrackGeometry
 
 A_LAT, A_ACC, A_BRK, V_TOP = 12.0, 5.0, 12.0, 70.0     # m/s^2, m/s^2, m/s^2, m/s
@@ -45,6 +45,12 @@ def _smooth_noise(s: np.ndarray, length: float, rng: np.random.Generator, terms:
     return out / np.max(np.abs(out))
 
 
+def _zones(mask: np.ndarray) -> list[tuple[int, int]]:
+    """(first, last) index of every run of True in `mask`."""
+    edges = np.diff(np.r_[0, mask.astype(int), 0])
+    return list(zip(np.where(edges == 1)[0], np.where(edges == -1)[0] - 1))
+
+
 def _passes(v_lim: np.ndarray, ds: np.ndarray, a_brk: np.ndarray) -> np.ndarray:
     """Speed profile under a corner limit, accel limit (forward) and brake limit (backward), on a loop."""
     v = v_lim.copy()
@@ -61,7 +67,7 @@ def _passes(v_lim: np.ndarray, ds: np.ndarray, a_brk: np.ndarray) -> np.ndarray:
 
 
 class _LapProfile:
-    """Speed, pedals, steering and racing-line offset sampled on the centre-line points."""
+    """Speed, pedals, steering, racing-line offset and wheel slip sampled on the centre-line points."""
 
     def __init__(self, s: np.ndarray, ds: np.ndarray, curvature: np.ndarray, length: float, rng):
         corner = np.sqrt(A_LAT / np.maximum(np.abs(curvature), 1e-4))
@@ -73,6 +79,20 @@ class _LapProfile:
         self.throttle = np.where(accel < -0.5, 0.0, self._throttle(s, accel))
         self.steer = np.clip(np.degrees(np.arctan(WHEELBASE * curvature)) * STEER_RATIO / LOCK_DEG, -1, 1)
         self.offset = 2.5 * _smooth_noise(s, length, rng)
+        self.wheel_ratio = self._wheel_ratios(s, length, rng)
+
+    def _wheel_ratios(self, s, length, rng) -> np.ndarray:
+        """(4, n) wheel speed / car speed, FL FR RL RR: ~1, occasional front lock-ups, some rear wheelspin."""
+        ratios = 1 + 0.004 * np.vstack([_smooth_noise(s, length, rng) for _ in range(4)])
+        for first, last in _zones(self.brake > 0.85):
+            if rng.random() < 0.35:
+                bump = np.exp(-((s - (s[first] + s[last]) / 2) / 7.5) ** 2)       # ~15 m long
+                for w in ([0], [1], [0, 1])[rng.integers(0, 3)]:
+                    ratios[w] -= rng.uniform(0.3, 0.55) * bump                    # dips to 0.45-0.7
+        for first, _ in _zones((self.throttle > 0.9) & (self.v < 25)):
+            bump = np.exp(-((s - (s[first] + 10)) / 10) ** 2)
+            ratios[2:] += rng.uniform(0.04, 0.12) * bump                          # rear wheelspin
+        return ratios
 
     def _trail_release(self, s, accel):
         """Bleed the brake off linearly over the last 25 m before each speed minimum (trail braking)."""
@@ -114,9 +134,11 @@ class DemoLiveSource:
         curvature = np.convolve(np.r_[curvature[-win:], curvature, curvature[:win]], np.ones(win) / win, "same")[win:-win]
         rng = np.random.default_rng(seed)
         profiles = [_LapProfile(self._s_pts, ds, curvature, self.length, rng) for _ in range(laps + 1)]
-        # one row per centre-line point: v, throttle, brake, steer, x, z (racing line already offset)
+        # one row per centre-line point: v, throttle, brake, steer, x, z (racing line already offset),
+        # then the four wheel / car speed ratios
         self._tables = [np.column_stack([p.v, p.throttle, p.brake, p.steer,
-                                         center + p.offset[:, None] * self._normals]) for p in profiles]
+                                         center + p.offset[:, None] * self._normals, p.wheel_ratio.T])
+                        for p in profiles]
         self._s_list = self._s_pts.tolist()
         self.session = SessionKey("demo", track, layout, "demo_car", "practice", "Demo",
                                   track_name=geometry.name, car_name="Demo Car")
@@ -155,7 +177,7 @@ class DemoLiveSource:
         return self._frame(self._row(self._tables[min(self._completed, self.laps)], self._s))
 
     def _frame(self, row: np.ndarray) -> Frame:
-        v, throttle, brake, steer, x, z = (float(c) for c in row)
+        v, throttle, brake, steer, x, z, *ratios = (float(c) for c in row)
         kmh = v * 3.6
         while self._gear < 6 and kmh > GEAR_TOPS[self._gear]:
             self._gear += 1
@@ -166,6 +188,7 @@ class DemoLiveSource:
             in_pit_lane=False, off_track=False, norm_pos=self._s / self.length, track_length=self.length,
             speed=kmh, throttle=throttle, brake=brake, steer=steer, gear=self._gear,
             rpm=float(np.clip(7900 * kmh / GEAR_TOPS[self._gear], 2500, 8000)), x=x, y=0.0, z=z,
+            wheel_speeds=tuple(r * kmh for r in ratios),
         )
 
     def close(self) -> None:
@@ -181,7 +204,7 @@ class DemoGeometryProvider:
     def get(self, track: str, layout: str) -> TrackGeometry | None:
         if track == "demo_ring":
             return demo_ring_geometry()
-        load_builtin_plugins()
+        load_plugins()
         ac = geometry_provider("ac", self.settings)
         return ac.get(track, layout) if ac else None
 
@@ -205,5 +228,6 @@ def generate_demo_laps(store: LapStore, settings: Settings, laps: int = 5, track
     return saved
 
 
+register_source_info("demo", "Demo")
 register_live_source("demo")(lambda settings: DemoLiveSource(demo_ring_geometry(), hz=settings.sample_hz))
 register_geometry("demo")(DemoGeometryProvider)

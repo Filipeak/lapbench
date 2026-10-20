@@ -30,13 +30,13 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("run", help="record laps in the background and serve the web app")
-    run.add_argument("--source", default="ac")
+    run.add_argument("--source", help="live source (default: `source` in the settings file)")
     run.add_argument("--no-browser", action="store_true")
     run.add_argument("--host")
     run.add_argument("--port", type=int)
 
     rec = sub.add_parser("record", help="only record laps")
-    rec.add_argument("--source", default="ac")
+    rec.add_argument("--source", help="live source (default: `source` in the settings file)")
 
     serve = sub.add_parser("serve", help="only serve the web app")
     serve.add_argument("--host")
@@ -76,16 +76,33 @@ def _make_recorder(store: LapStore, settings: Settings):
     return LapRecorder(on_lap, sample_hz=settings.sample_hz, new_session_id=store.new_session_id)
 
 
+def _live_source(args, settings: Settings):
+    """The live source named by --source or the settings file; None (after an error message) if unset."""
+    from .sources import live_source, live_source_names, load_plugins
+
+    load_plugins()
+    name = args.source or settings.source
+    if not name:
+        print(f"no live source: pass --source or set source in {args.config} "
+              f"(available: {', '.join(live_source_names())})", file=sys.stderr)
+        return None, None
+    try:
+        return name, live_source(name, settings)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return None, None
+
+
 def cmd_record(args) -> int:
     from .recorder import run_recorder
-    from .sources import live_source, load_builtin_plugins
 
     settings = _settings(args)
-    load_builtin_plugins()
-    source = live_source(args.source, settings)
+    name, source = _live_source(args, settings)
+    if source is None:
+        return 2
     recorder = _make_recorder(LapStore(settings.data_dir), settings)
     stop = threading.Event()
-    print(f"recording from {args.source} into {settings.data_dir} - drive! (Ctrl+C to stop)", flush=True)
+    print(f"recording from {name} into {settings.data_dir} - drive! (Ctrl+C to stop)", flush=True)
     try:
         run_recorder(source, recorder, settings.sample_hz, stop)
     except KeyboardInterrupt:
@@ -156,18 +173,18 @@ def cmd_serve(args) -> int:
 
 def cmd_run(args) -> int:
     from .recorder import run_recorder
-    from .sources import live_source, load_builtin_plugins
 
     settings = _settings(args)
     store = LapStore(settings.data_dir)
-    load_builtin_plugins()
-    source = live_source(args.source, settings)
+    name, source = _live_source(args, settings)
+    if source is None:
+        return 2
     recorder = _make_recorder(store, settings)
     stop = threading.Event()
     thread = threading.Thread(target=run_recorder, args=(source, recorder, settings.sample_hz, stop),
                               name="recorder", daemon=True)
     thread.start()
-    print(f"recording from {args.source} into {settings.data_dir}", flush=True)
+    print(f"recording from {name} into {settings.data_dir}", flush=True)
     server = _serve(settings, store, open_browser=not args.no_browser)
     try:
         server.serve_forever()
@@ -182,10 +199,10 @@ def cmd_run(args) -> int:
 
 
 def cmd_import(args) -> int:
-    from .sources import importer_for, load_builtin_plugins
+    from .sources import importer_for, load_plugins
 
     settings = _settings(args)
-    load_builtin_plugins()
+    load_plugins()
     store = LapStore(settings.data_dir)
     try:
         importer = importer_for(args.file)

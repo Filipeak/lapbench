@@ -12,7 +12,7 @@ import numpy as np
 
 from ..analysis import integrate_distance
 from ..model import CHANNELS, REQUIRED_CHANNELS, Lap, LapMeta, make_session_id
-from . import register_importer
+from . import register_importer, register_source_info
 
 
 class CsvImporter:
@@ -46,4 +46,5 @@ class CsvImporter:
         return [Lap(meta, ch)]
 
 
+register_source_info("csv", "CSV import")
 register_importer(CsvImporter())

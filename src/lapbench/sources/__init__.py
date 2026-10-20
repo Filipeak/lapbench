@@ -1,8 +1,13 @@
-"""Plugin registries. Sources register themselves here; callers never import a source directly."""
+"""Plugin registries. Sources register themselves here; callers never import a source directly.
+
+A plugin is any module or sub-package inside this package (lapbench/sources/<name>). It is found
+by load_plugins() and registers what it provides with the register_* functions below.
+"""
 from __future__ import annotations
 
 import importlib
 import logging
+import pkgutil
 from pathlib import Path
 from typing import Callable
 
@@ -14,8 +19,18 @@ log = logging.getLogger(__name__)
 _LIVE: dict[str, Callable[[Settings], LiveSource]] = {}
 _GEOMETRY: dict[str, Callable[[Settings], TrackGeometryProvider]] = {}
 _IMPORTERS: dict[str, FileImporter] = {}
+_NAMES: dict[str, str] = {}
 
-BUILTIN_PLUGINS = ("lapbench.sources.ac", "lapbench.sources.demo", "lapbench.sources.csv_import")
+_NOT_PLUGINS = {"base"}
+
+
+def register_source_info(source_id: str, name: str) -> None:
+    """Human-readable name for a source id, shown in the UI (e.g. "ac" -> "Assetto Corsa")."""
+    _NAMES[source_id] = name
+
+
+def source_name(source_id: str) -> str:
+    return _NAMES.get(source_id, source_id)
 
 
 def register_live_source(name: str):
@@ -60,11 +75,17 @@ def importer_for(path: Path) -> FileImporter:
     raise ValueError(f"no importer for {ext or 'files without an extension'}")
 
 
-def load_builtin_plugins() -> None:
-    for module in BUILTIN_PLUGINS:
+def load_plugins(package: str = __name__) -> list[str]:
+    """Import every plugin module in `package`; a broken plugin is logged and skipped."""
+    pkg = importlib.import_module(package)
+    loaded = []
+    for info in sorted(pkgutil.iter_modules(pkg.__path__), key=lambda i: i.name):
+        if info.name.startswith("_") or info.name in _NOT_PLUGINS:
+            continue
         try:
-            importlib.import_module(module)
-        except ModuleNotFoundError as exc:
-            if exc.name != module:
-                raise
-            log.debug("plugin %s not available", module)
+            importlib.import_module(f"{package}.{info.name}")
+        except Exception:
+            log.exception("plugin %s failed to load and is skipped", info.name)
+            continue
+        loaded.append(info.name)
+    return loaded

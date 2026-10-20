@@ -11,6 +11,7 @@ _PATH_FIELDS = ("data_dir", "ac_root")
 @dataclass
 class Settings:
     data_dir: Path = Path("data")
+    source: str | None = None          # live source for run / record, e.g. "ac"
     ac_root: Path | None = None
     sample_hz: float = 60.0
     host: str = "127.0.0.1"

@@ -101,7 +101,7 @@ def test_cli_parses_commands():
     a = p.parse_args(["probe", "--out", "x.gz", "--seconds", "5"])
     assert (a.command, a.out, a.seconds) == ("probe", Path("x.gz"), 5.0)
     a = p.parse_args(["--data-dir", "d", "record"])
-    assert (a.command, a.source, a.data_dir) == ("record", "ac", Path("d"))
+    assert (a.command, a.source, a.data_dir) == ("record", None, Path("d"))
     for cmd in (["run"], ["serve"], ["demo"], ["import", "f.csv"]):
         assert p.parse_args(cmd).command == cmd[0]
 

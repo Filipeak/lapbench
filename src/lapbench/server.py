@@ -11,7 +11,7 @@ from flask import Flask, Response, abort, request
 from .analysis import compute_delta, tag_laps
 from .config import Settings
 from .model import LapMeta
-from .sources import geometry_provider, load_builtin_plugins
+from .sources import geometry_provider, load_plugins, source_name
 from .storage import LapStore
 
 WEB_DIR = Path(__file__).parent / "web"
@@ -51,7 +51,7 @@ def _tracks(metas: list[LapMeta]) -> list[dict]:
     groups: dict[tuple, dict] = {}
     for m in metas:
         g = groups.setdefault((m.source, m.track, m.layout), {
-            "source": m.source, "track": m.track, "layout": m.layout, "track_name": None,
+            "source": m.source, "source_name": source_name(m.source), "track": m.track, "layout": m.layout, "track_name": None,
             "cars": {}, "laps": 0, "last_recorded": m.session_started.isoformat()})
         g["track_name"] = g["track_name"] or m.track_name
         g["laps"] += 1
@@ -67,7 +67,7 @@ def _tracks(metas: list[LapMeta]) -> list[dict]:
 
 
 def create_app(store: LapStore, settings: Settings) -> Flask:
-    load_builtin_plugins()
+    load_plugins()
     app = Flask(__name__, static_folder=str(WEB_DIR), static_url_path="")
     app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
     providers: dict[str, object] = {}

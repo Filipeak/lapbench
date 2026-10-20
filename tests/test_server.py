@@ -110,3 +110,19 @@ def test_cli_import_saves_lap(tmp_path):
     assert main(["--data-dir", str(tmp_path / "d"), "import", str(csv), "--track", "spa"]) == 0
     (m,) = LapStore(tmp_path / "d").list()
     assert (m.source, m.track) == ("csv", "spa")
+
+
+def test_tracks_endpoint_has_source_name(client):
+    (t,) = strict(client.get("/api/tracks"))
+    assert t["source"] == "demo" and t["source_name"] == "Demo"
+
+
+def test_lap_data_only_present_channels(tmp_path):
+    from helpers import make_meta
+    from lapbench.model import REQUIRED_CHANNELS, Lap
+
+    store = LapStore(tmp_path)
+    lap = Lap(make_meta(), {k: np.linspace(0, 1, 30) for k in REQUIRED_CHANNELS})
+    store.save(lap)
+    c = create_app(store, Settings(data_dir=tmp_path)).test_client()
+    assert set(strict(c.get(f"/api/laps/{lap.meta.id}/data"))["channels"]) == set(REQUIRED_CHANNELS)

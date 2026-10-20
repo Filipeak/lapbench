@@ -133,3 +133,14 @@ def test_live_source_returns_none_when_reader_fails():
 def test_ac_live_source_registered():
     import lapbench.sources.ac  # noqa: F401  (registers the plugin)
     assert isinstance(live_source("ac", Settings()), ACLiveSource)
+
+
+def test_frame_wheel_speeds():
+    import pytest
+
+    f = frame_from_pages(*ac_pages(status=2, wheelAngularSpeed=(-100, -100, -50, -50), tyreRadius=(.3, .3, .32, .32)))
+    assert f.wheel_speeds == pytest.approx((108.0, 108.0, 57.6, 57.6))
+
+
+def test_frame_no_wheel_speeds_without_radius():
+    assert frame_from_pages(*ac_pages(status=2)).wheel_speeds is None
