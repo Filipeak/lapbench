@@ -1,4 +1,4 @@
-"""Settings: defaults, overridden by telemetry.toml, overridden by CLI flags."""
+"""Settings: defaults, overridden by lapbench.toml, overridden by CLI flags."""
 from __future__ import annotations
 
 import tomllib
@@ -17,7 +17,7 @@ class Settings:
     port: int = 8765
 
 
-def load_settings(path: Path = Path("telemetry.toml"), **overrides) -> Settings:
+def load_settings(path: Path = Path("lapbench.toml"), **overrides) -> Settings:
     values: dict = {}
     path = Path(path)
     if path.exists():

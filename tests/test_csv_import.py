@@ -3,8 +3,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from telemetry.sources import importer_for
-from telemetry.sources.csv_import import CsvImporter
+from lapbench.sources import importer_for
+from lapbench.sources.csv_import import CsvImporter
 
 HEADER = "time,speed,throttle,brake,steer,gear,rpm,x,y,z\n"
 
@@ -40,5 +40,5 @@ def test_csv_missing_channel_raises(tmp_path):
 
 
 def test_importer_for_picks_csv():
-    import telemetry.sources.csv_import  # noqa: F401
+    import lapbench.sources.csv_import  # noqa: F401
     assert importer_for(Path("a.CSV")).name == "csv"

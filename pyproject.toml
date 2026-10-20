@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ac-telemetry"
+name = "lapbench"
 version = "0.1.0"
 description = "Record and analyse sim racing telemetry (Assetto Corsa first)."
 requires-python = ">=3.11"
@@ -12,11 +12,14 @@ dependencies = ["numpy", "flask"]
 [project.optional-dependencies]
 dev = ["pytest"]
 
+[project.scripts]
+lapbench = "lapbench.__main__:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-telemetry = ["web/**/*"]
+lapbench = ["web/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

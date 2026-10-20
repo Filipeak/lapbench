@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
-from telemetry.config import Settings
-from telemetry.sources import geometry_provider, live_source
-from telemetry.sources.ac.install import find_ac_root
-from telemetry.sources.demo import DemoGeometryProvider, DemoLiveSource, demo_ring_geometry, generate_demo_laps
-from telemetry.storage import LapStore
+from lapbench.config import Settings
+from lapbench.sources import geometry_provider, live_source
+from lapbench.sources.ac.install import find_ac_root
+from lapbench.sources.demo import DemoGeometryProvider, DemoLiveSource, demo_ring_geometry, generate_demo_laps
+from lapbench.storage import LapStore
 
 
 def test_demo_ring_geometry_closed_with_edges():
@@ -62,7 +62,7 @@ def test_demo_stays_on_track(demo_laps):
 
 
 def test_demo_sources_registered():
-    import telemetry.sources.demo  # noqa: F401
+    import lapbench.sources.demo  # noqa: F401
     assert isinstance(live_source("demo", Settings()), DemoLiveSource)
     assert isinstance(geometry_provider("demo", Settings()), DemoGeometryProvider)
     assert geometry_provider("demo", Settings()).get("demo_ring", "").name == "Demo Ring"

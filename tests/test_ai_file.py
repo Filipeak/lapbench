@@ -2,10 +2,10 @@ import numpy as np
 import pytest
 
 from helpers import circle_ai, write_ai_file
-from telemetry.config import Settings
-from telemetry.sources import geometry_provider
-from telemetry.sources.ac.ai_file import ACGeometryProvider, ai_edges, read_ai_line
-from telemetry.sources.ac.install import find_ac_root
+from lapbench.config import Settings
+from lapbench.sources import geometry_provider
+from lapbench.sources.ac.ai_file import ACGeometryProvider, ai_edges, read_ai_line
+from lapbench.sources.ac.install import find_ac_root
 
 
 def test_read_ai_line_parses_points_and_sides(tmp_path):
@@ -55,7 +55,7 @@ def test_provider_corrupt_file_returns_none(tmp_path):
 
 
 def test_ac_geometry_registered(tmp_path):
-    import telemetry.sources.ac  # noqa: F401
+    import lapbench.sources.ac  # noqa: F401
     assert isinstance(geometry_provider("ac", Settings(ac_root=tmp_path)), ACGeometryProvider)
 
 

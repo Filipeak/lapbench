@@ -1,12 +1,12 @@
 from pathlib import Path
 
 from helpers import ac_pages
-from telemetry.config import Settings
-from telemetry.sources import live_source
-from telemetry.sources.ac import install
-from telemetry.sources.ac.live import ACLiveSource
-from telemetry.sources.ac.mapping import frame_from_pages
-from telemetry.sources.ac.shm import SPageFileGraphic, SPageFilePhysics, SPageFileStatic
+from lapbench.config import Settings
+from lapbench.sources import live_source
+from lapbench.sources.ac import install
+from lapbench.sources.ac.live import ACLiveSource
+from lapbench.sources.ac.mapping import frame_from_pages
+from lapbench.sources.ac.shm import SPageFileGraphic, SPageFilePhysics, SPageFileStatic
 
 
 def test_struct_offsets():
@@ -131,5 +131,5 @@ def test_live_source_returns_none_when_reader_fails():
 
 
 def test_ac_live_source_registered():
-    import telemetry.sources.ac  # noqa: F401  (registers the plugin)
+    import lapbench.sources.ac  # noqa: F401  (registers the plugin)
     assert isinstance(live_source("ac", Settings()), ACLiveSource)

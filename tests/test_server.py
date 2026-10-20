@@ -3,12 +3,12 @@ import json
 import numpy as np
 import pytest
 
-from telemetry.__main__ import main
-from telemetry.config import Settings
-from telemetry.server import create_app
-from telemetry.sources.base import TrackGeometry
-from telemetry.sources.demo import DemoGeometryProvider, generate_demo_laps
-from telemetry.storage import LapStore
+from lapbench.__main__ import main
+from lapbench.config import Settings
+from lapbench.server import create_app
+from lapbench.sources.base import TrackGeometry
+from lapbench.sources.demo import DemoGeometryProvider, generate_demo_laps
+from lapbench.storage import LapStore
 
 Q = "game=demo&track=demo_ring&layout=&car=demo_car"
 

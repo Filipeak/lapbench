@@ -3,8 +3,8 @@ from datetime import datetime
 import numpy as np
 
 from helpers import make_meta
-from telemetry.analysis import compute_delta, tag_laps
-from telemetry.model import make_session_id
+from lapbench.analysis import compute_delta, tag_laps
+from lapbench.model import make_session_id
 
 D = np.linspace(0, 1000, 1001)
 T = D / 20.0

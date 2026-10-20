@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 
 from helpers import make_channels, make_meta
-from telemetry.config import load_settings
-from telemetry.model import Lap, make_session_id
-from telemetry.storage import LapStore
+from lapbench.config import load_settings
+from lapbench.model import Lap, make_session_id
+from lapbench.storage import LapStore
 
 
 def test_lap_id_format():
@@ -82,7 +82,7 @@ def test_load_settings_defaults_and_overrides(tmp_path):
 
 
 def test_load_settings_reads_toml(tmp_path):
-    cfg = tmp_path / "telemetry.toml"
+    cfg = tmp_path / "lapbench.toml"
     cfg.write_text('data_dir = "laps_here"\nac_root = "D:/AC"\nsample_hz = 50\n', encoding="utf-8")
     s = load_settings(cfg)
     assert s.data_dir.name == "laps_here" and str(s.ac_root).replace("\\", "/") == "D:/AC" and s.sample_hz == 50

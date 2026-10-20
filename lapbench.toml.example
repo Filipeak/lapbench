@@ -1,4 +1,4 @@
-# Copy to telemetry.toml and change what you need. Every key is optional.
+# Copy to lapbench.toml and change what you need. Every key is optional.
 
 # Where recorded laps are stored (one .npz file per lap).
 data_dir = "data"

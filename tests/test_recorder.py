@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 
 from helpers import record
-from telemetry.analysis import integrate_distance, lap_distance
-from telemetry.sources import importer_for, register_importer
+from lapbench.analysis import integrate_distance, lap_distance
+from lapbench.sources import importer_for, register_importer
 
 
 def test_records_complete_laps_only():
@@ -108,8 +108,8 @@ def test_recorders_sharing_a_store_never_collide(tmp_path):
     from datetime import datetime
 
     from helpers import synthetic_frames
-    from telemetry.recorder import LapRecorder
-    from telemetry.storage import LapStore
+    from lapbench.recorder import LapRecorder
+    from lapbench.storage import LapStore
 
     store = LapStore(tmp_path)
     for _ in range(2):

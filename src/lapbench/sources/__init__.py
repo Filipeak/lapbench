@@ -15,7 +15,7 @@ _LIVE: dict[str, Callable[[Settings], LiveSource]] = {}
 _GEOMETRY: dict[str, Callable[[Settings], TrackGeometryProvider]] = {}
 _IMPORTERS: dict[str, FileImporter] = {}
 
-BUILTIN_PLUGINS = ("telemetry.sources.ac", "telemetry.sources.demo", "telemetry.sources.csv_import")
+BUILTIN_PLUGINS = ("lapbench.sources.ac", "lapbench.sources.demo", "lapbench.sources.csv_import")
 
 
 def register_live_source(name: str):

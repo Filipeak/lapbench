@@ -3,7 +3,7 @@ from datetime import datetime
 
 import numpy as np
 
-from telemetry.model import CHANNELS, LapMeta
+from lapbench.model import CHANNELS, LapMeta
 
 
 def make_meta(**kw) -> LapMeta:
@@ -32,7 +32,7 @@ def synthetic_frames(start_pos=0.98, laps=1.3, hz=60, L=1000.0, lap_s=60.0, pit=
     pit=(a, b): in the pit lane between those lap units. pause/gone=(at, seconds). skew: completed_laps
     changes `skew` samples after (positive) or before (negative) norm_pos wraps.
     """
-    from telemetry.sources.base import Frame, SessionKey
+    from lapbench.sources.base import Frame, SessionKey
 
     session = session or SessionKey("test", "t", "", "c")
     v = L / lap_s                      # m/s
@@ -95,7 +95,7 @@ def record(**scenario):
     """Feed a synthetic scenario through a LapRecorder; return the saved laps."""
     from datetime import timedelta
 
-    from telemetry.recorder import LapRecorder
+    from lapbench.recorder import LapRecorder
 
     clock = iter(datetime(2026, 10, 20, 14, 0, 0) + timedelta(minutes=i) for i in range(10_000))
     laps = []
@@ -108,7 +108,7 @@ def record(**scenario):
 
 def ac_pages(**fields) -> tuple[bytes, bytes, bytes]:
     """Build AC shared-memory pages (physics, graphics, static) with the given fields set."""
-    from telemetry.sources.ac.shm import SPageFilePhysics, SPageFileGraphic, SPageFileStatic
+    from lapbench.sources.ac.shm import SPageFilePhysics, SPageFileGraphic, SPageFileStatic
 
     pages = (SPageFilePhysics(), SPageFileGraphic(), SPageFileStatic())
     for name, value in fields.items():

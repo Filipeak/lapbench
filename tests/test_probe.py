@@ -2,9 +2,9 @@ import threading
 from pathlib import Path
 
 from helpers import ac_pages, frame_to_pages, synthetic_frames
-from telemetry.__main__ import build_parser
-from telemetry.probe import CaptureWriter, capture, read_capture, replay_capture
-from telemetry.recorder import LapRecorder, run_recorder
+from lapbench.__main__ import build_parser
+from lapbench.probe import CaptureWriter, capture, read_capture, replay_capture
+from lapbench.recorder import LapRecorder, run_recorder
 
 
 class FakeReader:
@@ -104,3 +104,9 @@ def test_cli_parses_commands():
     assert (a.command, a.source, a.data_dir) == ("record", "ac", Path("d"))
     for cmd in (["run"], ["serve"], ["demo"], ["import", "f.csv"]):
         assert p.parse_args(cmd).command == cmd[0]
+
+
+def test_cli_prog_and_config_names():
+    p = build_parser()
+    assert p.prog == "lapbench"
+    assert p.parse_args(["serve"]).config == Path("lapbench.toml")

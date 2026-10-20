@@ -19,10 +19,10 @@ from pathlib import Path
 
 from werkzeug.serving import make_server
 
-from telemetry.config import Settings
-from telemetry.server import create_app
-from telemetry.sources.demo import generate_demo_laps
-from telemetry.storage import LapStore
+from lapbench.config import Settings
+from lapbench.server import create_app
+from lapbench.sources.demo import generate_demo_laps
+from lapbench.storage import LapStore
 
 EDGE_PATHS = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
               r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"]
