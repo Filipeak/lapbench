@@ -14,7 +14,7 @@ const $ = sel => document.querySelector(sel);
 
 const state = createState({
   tracks: [], selection: null, laps: [], sessions: [], ticked: [], refId: null,
-  mode: 'dist', xRange: null, lapData: {}, geometry: null,
+  mode: 'dist', xRange: null, lapData: {}, geometry: null, wheelLap: null,
 });
 const colors = new ColorSlots();
 const dataCache = new Map();          // `${id}|${ref}` -> {channels, delta}
@@ -142,7 +142,7 @@ function bindPlots() {
     renderReadout([$('#ro'), $('#ro-max')], plots.laps(), null);
     $('#ro-x').textContent = '';
   };
-  state.on(['lapData', 'mode'], rebuild);
+  state.on(['lapData', 'mode', 'wheelLap'], rebuild);
   $('#reset').addEventListener('click', () => plots.resetZoom());
   let timer;
   window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => plots.resize(), 120); });

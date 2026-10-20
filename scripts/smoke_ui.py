@@ -82,7 +82,7 @@ def find_edge() -> str | None:
     return next((p for p in EDGE_PATHS if Path(p).exists()), None) or shutil.which("msedge")
 
 
-DEMO_CHARTS = 7
+DEMO_CHARTS = 8
 
 
 def checks_for(dom: Node, mode: str) -> list[tuple[str, bool]]:
@@ -111,7 +111,8 @@ def demo_checks(dom):
             ("map has 2 edges + 1 line per ticked lap", len(svg.find_all(tag="polyline")) == 2 + ticked),
             ("map has a viewBox", bool(svg.attrs.get("viewbox"))),
             ("maximize button", dom.find(id="maxbtn") is not None),
-            ("track label names the source", "Demo" in dom.find(id="track").all_text())]
+            ("track label names the source", "Demo" in dom.find(id="track").all_text()),
+            ("wheel slip chart present", "Wheel slip" in dom.find(id="plots").all_text())]
 
 
 def csv_checks(dom):

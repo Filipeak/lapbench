@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHANNEL_SPECS, alignSeries, availableSpecs, fmtGear, gearSplits, yRange } from '../plots.js';
+import { CHANNEL_SPECS, WHEEL_STYLES, alignSeries, availableSpecs, fmtGear, gearSplits, pickWheelLap, slipRatio, yRange } from '../plots.js';
 
 const spec = k => CHANNEL_SPECS.find(s => s.k === k);
 
 test('channel order and heights match the approved screen', () => {
-  assert.deepEqual(CHANNEL_SPECS.map(s => s.k), ['delta', 'speed', 'throttle', 'brake', 'steer', 'gear', 'rpm']);
-  assert.deepEqual(CHANNEL_SPECS.map(s => s.h), [90, 150, 90, 90, 100, 80, 90]);
+  assert.deepEqual(CHANNEL_SPECS.map(s => s.k), ['delta', 'speed', 'throttle', 'brake', 'slip', 'steer', 'gear', 'rpm']);
+  assert.deepEqual(CHANNEL_SPECS.map(s => s.h), [90, 150, 90, 90, 110, 100, 80, 90]);
 });
 test('yRange: fixed pedal range', () => assert.deepEqual(yRange(spec('throttle'), [[0, 50, 100]]), [0, 105]));
 test('yRange: symmetric steering (values already scaled)', () =>
@@ -32,4 +32,26 @@ test('availableSpecs: only channels some plotted lap has (delta always)', () => 
 test('gear labels and splits', () => {
   assert.equal(fmtGear(-1), 'R'); assert.equal(fmtGear(0), 'N'); assert.equal(fmtGear(3), '3');
   assert.deepEqual(gearSplits(0.5, 5.5), [1, 2, 3, 4, 5]);
+});
+
+const wheels = { wheel_fl: [1], wheel_fr: [1], wheel_rl: [1], wheel_rr: [1] };
+test('slipRatio: wheel / car speed, blank below 10 km/h', () =>
+  assert.deepEqual(slipRatio([50, 0, 100, null], [100, 5, 100, 100]), [0.5, null, 1, null]));
+test('pickWheelLap: chosen if plotted with wheels, else the reference, else any lap with wheels', () => {
+  const a = { id: 'a', isRef: true, ch: { speed: [1], ...wheels } };
+  const b = { id: 'b', isRef: false, ch: { speed: [1], ...wheels } };
+  const bare = { id: 'c', isRef: true, ch: { speed: [1] } };
+  assert.equal(pickWheelLap([a, b], 'b'), 'b');
+  assert.equal(pickWheelLap([a, b], 'zzz'), 'a');
+  assert.equal(pickWheelLap([bare, b], null), 'b');
+  assert.equal(pickWheelLap([bare], 'c'), null);
+});
+test('slip chart appears only for laps with wheel speeds', () => {
+  const bare = { ch: { time: [0], dist: [0], speed: [0], x: [0], z: [0] } };
+  assert.ok(!availableSpecs([bare]).some(s => s.k === 'slip'));
+  assert.ok(availableSpecs([{ ch: { ...bare.ch, ...wheels } }]).some(s => s.k === 'slip'));
+});
+test('wheel styles: left violet, right pink, rears dashed', () => {
+  assert.deepEqual(WHEEL_STYLES.map(w => [w.label, w.stroke, !!w.dash]),
+    [['FL', '#9085e9', false], ['FR', '#d55181', false], ['RL', '#9085e9', true], ['RR', '#d55181', true]]);
 });

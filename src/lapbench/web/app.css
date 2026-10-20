@@ -92,6 +92,11 @@ body { font: 13px/1.4 Geist, system-ui, sans-serif; }
 .ph .vals { margin-left: auto; display: flex; gap: 14px; font-size: 12px; }
 .ph .vals span { display: inline-flex; align-items: center; gap: 5px; }
 .ph .vals i { display: inline-block; width: 8px; height: 2px; border-radius: 1px; }
+.ph .vals i[style*="--c"] { width: 12px; background: var(--c); }
+.ph .vals i.dash { background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px); }
+.ph .wheel-pick { appearance: none; font: inherit; font-size: 11px; color: var(--text-2); background: var(--panel-2);
+  border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; cursor: pointer; }
+.ph .wheel-pick option { background: var(--panel-2); color: var(--text); }
 .plots .none { color: var(--muted); padding: 24px; text-align: center; }
 .u-select { background: rgba(57, 135, 229, .12); }
 .u-cursor-x { border-right: 1px solid rgba(255, 255, 255, .35) !important; }

@@ -24,3 +24,9 @@ test('readout shows a dash for a lap missing a channel another lap has', () => {
   const html = readoutHtml([a, b], { a: 0, b: 0 });
   assert.ok(html.includes('Throttle') && html.includes('—'));
 });
+test('readout shows front/rear slip for laps with wheel speeds', () => {
+  const lap = { id: 'a', meta, color: '#3987e5', isRef: true, delta: null,
+    ch: { speed: [100], wheel_fl: [50], wheel_fr: [98], wheel_rl: [100], wheel_rr: [101] } };
+  const html = readoutHtml([lap], { a: 0 });
+  assert.ok(html.includes('Slip front') && html.includes('0.50 / 0.98') && html.includes('1.00 / 1.01'));
+});

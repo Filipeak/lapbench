@@ -1,6 +1,7 @@
 // Stacked uPlot charts with one shared cursor and one shared x zoom.
 
 import { pickReference } from './lapsPanel.js';
+import { lapLabel } from './readout.js';
 import { bsearchNearest, escapeHtml, fmtClock, fmtDelta } from './util.js';
 
 export const CHANNEL_SPECS = [
@@ -8,6 +9,7 @@ export const CHANNEL_SPECS = [
   { k: 'speed', name: 'Speed', unit: 'km/h', h: 150 },
   { k: 'throttle', name: 'Throttle', unit: '%', h: 90, range: [0, 105], scale: 100 },
   { k: 'brake', name: 'Brake', unit: '%', h: 90, range: [0, 105], scale: 100 },
+  { k: 'slip', name: 'Wheel slip', unit: 'wheel \u00f7 car speed', h: 110, range: [0, 1.5], wheels: true },
   { k: 'steer', name: 'Steering', unit: '%', h: 100, sym: true, scale: 100 },
   { k: 'gear', name: 'Gear', unit: '', h: 80, step: true },
   { k: 'rpm', name: 'RPM', unit: '', h: 90 },
@@ -17,6 +19,33 @@ const AXIS = {
   grid: { stroke: 'rgba(255,255,255,0.055)', width: 1 }, ticks: { stroke: 'rgba(255,255,255,0.08)', width: 1, size: 4 },
 };
 const X_AXIS_H = 26;
+const SLIP_MIN_KMH = 10;
+
+// left wheels violet, right wheels pink (apart from the lap colours); rears dashed
+export const WHEEL_STYLES = [
+  { k: 'wheel_fl', label: 'FL', stroke: '#9085e9' },
+  { k: 'wheel_fr', label: 'FR', stroke: '#d55181' },
+  { k: 'wheel_rl', label: 'RL', stroke: '#9085e9', dash: [5, 4] },
+  { k: 'wheel_rr', label: 'RR', stroke: '#d55181', dash: [5, 4] },
+];
+
+/** Wheel speed / car speed per sample; null where the car is slower than `minKmh` or data is missing. */
+export function slipRatio(wheel, speed, minKmh = SLIP_MIN_KMH) {
+  return wheel.map((w, i) => (w == null || speed[i] == null || speed[i] < minKmh ? null : w / speed[i]));
+}
+
+export const slipAt = (lap, key, i) => {
+  const w = lap.ch[key]?.[i], v = lap.ch.speed[i];
+  return w == null || v == null || v < SLIP_MIN_KMH ? null : w / v;
+};
+
+const hasWheels = lap => WHEEL_STYLES.some(w => w.k in lap.ch);
+
+/** Lap whose wheels the slip chart shows: the chosen one, else the reference, else any lap with wheels. */
+export function pickWheelLap(plotted, chosenId) {
+  const withWheels = plotted.filter(hasWheels);
+  return (withWheels.find(l => l.id === chosenId) || withWheels.find(l => l.isRef) || withWheels[0] || {}).id ?? null;
+}
 
 export const fmtGear = g => (g == null ? '—' : g < 0 ? 'R' : g === 0 ? 'N' : String(g));
 export const gearSplits = (min, max) => {
@@ -55,7 +84,7 @@ export function alignSeries(series) {
   })];
 }
 
-const hasChannel = (lap, spec) => spec.k in lap.ch;
+const hasChannel = (lap, spec) => (spec.wheels ? hasWheels(lap) : spec.k in lap.ch);
 
 /** The charts to draw: delta always, every other channel only if some plotted lap has it. */
 export function availableSpecs(plotted) {
@@ -83,9 +112,17 @@ export function plottedLaps(state, colors) {
 export function createPlots(el, state, colors, { onCursor, onRange } = {}) {
   let charts = [], heads = [], plotted = [], syncing = false, full = [0, 1];
 
-  function header(spec, refName) {
+  function header(spec, refName, picker = '') {
     const unit = spec.k === 'delta' ? `s vs ${refName}` : spec.unit;
-    return `<div class="ph"><span class="n">${spec.name}</span><span class="unit">${escapeHtml(unit)}</span><span class="vals"></span></div>`;
+    return `<div class="ph"><span class="n">${spec.name}</span><span class="unit">${escapeHtml(unit)}</span>${picker}<span class="vals"></span></div>`;
+  }
+
+  function wheelPicker(wheelLap) {
+    const options = plotted.filter(hasWheels);
+    if (options.length < 2) return `<span class="unit">${escapeHtml(lapLabel(wheelLap.meta, false))}</span>`;
+    const multi = new Set(options.map(l => l.meta.session_id)).size > 1;
+    return `<select class="wheel-pick" aria-label="Lap shown in wheel slip">${options.map(l =>
+      `<option value="${escapeHtml(l.id)}" ${l.id === wheelLap.id ? 'selected' : ''}>${escapeHtml(lapLabel(l.meta, multi))}</option>`).join('')}</select>`;
   }
 
   function seriesFor(spec) {
@@ -114,17 +151,23 @@ export function createPlots(el, state, colors, { onCursor, onRange } = {}) {
     const sync = uPlot.sync(`plots-${mode}`);
     const width = el.clientWidth;
     const specs = availableSpecs(plotted);
+    const wheelLap = plotted.find(l => l.id === pickWheelLap(plotted, state.get().wheelLap));
     specs.forEach((spec, ci) => {
       const last = ci === specs.length - 1;
       const box = document.createElement('div');
       box.className = 'p';
-      box.innerHTML = header(spec, ref ? `Lap ${ref.meta.lap_number}` : 'reference');
+      box.innerHTML = header(spec, ref ? `Lap ${ref.meta.lap_number}` : 'reference', spec.wheels ? wheelPicker(wheelLap) : '');
       el.appendChild(box);
-      const { laps, ys } = seriesFor(spec);
-      heads.push({ spec, laps, vals: box.querySelector('.vals') });
-      const data = laps.length ? alignSeries(laps.map((l, i) => [l.xs, ys[i]])) : [[0, full[1]]];
+      box.querySelector('.wheel-pick')?.addEventListener('change', e => state.set({ wheelLap: e.target.value }));
+      const wheelSeries = spec.wheels ? WHEEL_STYLES.filter(w => w.k in wheelLap.ch) : null;
+      const { laps, ys } = spec.wheels
+        ? { laps: [wheelLap], ys: wheelSeries.map(w => slipRatio(wheelLap.ch[w.k], wheelLap.ch.speed)) }
+        : seriesFor(spec);
+      heads.push({ spec, laps, wheels: wheelSeries, vals: box.querySelector('.vals') });
+      const data = spec.wheels ? [wheelLap.xs, ...ys]
+        : laps.length ? alignSeries(laps.map((l, i) => [l.xs, ys[i]])) : [[0, full[1]]];
       const range = yRange(spec, ys);
-      const yAxis = { ...AXIS, size: 52, values: (u, vals) => vals.map(v => (spec.k === 'delta' ? v.toFixed(1) : spec.k === 'gear' ? fmtGear(v) : String(Math.round(v)))) };
+      const yAxis = { ...AXIS, size: 52, values: (u, vals) => vals.map(v => (spec.k === 'delta' || spec.wheels ? v.toFixed(1) : spec.k === 'gear' ? fmtGear(v) : String(Math.round(v)))) };
       if (spec.step) yAxis.splits = (u, i, min, max) => gearSplits(min, max);
       const opts = {
         width, height: spec.h + (last ? X_AXIS_H : 0),
@@ -138,8 +181,10 @@ export function createPlots(el, state, colors, { onCursor, onRange } = {}) {
             values: (u, vals) => vals.map(v => (!last ? '' : mode === 'dist' ? `${(v / 1000).toFixed(1)} km` : fmtClock(v))) },
           yAxis,
         ],
-        series: [{}, ...laps.map(l => ({ stroke: l.color, width: 1.5, points: { show: false }, spanGaps: true,
-                                         ...(spec.step ? { paths: uPlot.paths.stepped({ align: 1 }) } : {}) }))],
+        series: [{}, ...(spec.wheels
+          ? wheelSeries.map(w => ({ stroke: w.stroke, width: 1.5, points: { show: false }, ...(w.dash ? { dash: w.dash } : {}) }))
+          : laps.map(l => ({ stroke: l.color, width: 1.5, points: { show: false }, spanGaps: true,
+                             ...(spec.step ? { paths: uPlot.paths.stepped({ align: 1 }) } : {}) })))],
         hooks: {
           setCursor: [u => {
             if (u.cursor.left == null || u.cursor.left < 0) return;
@@ -156,13 +201,14 @@ export function createPlots(el, state, colors, { onCursor, onRange } = {}) {
           }],
         },
       };
-      if (spec.k === 'delta') opts.hooks.drawAxes = [u => zeroLine(u)];
+      if (spec.k === 'delta') opts.hooks.drawAxes = [u => refLine(u, 0)];
+      if (spec.wheels) opts.hooks.drawAxes = [u => refLine(u, 1)];
       charts.push(new uPlot(opts, data, box));
     });
   }
 
-  function zeroLine(u) {
-    const y = u.valToPos(0, 'y', true);
+  function refLine(u, value) {
+    const y = u.valToPos(value, 'y', true);
     const { ctx, bbox } = u;
     ctx.save();
     ctx.strokeStyle = 'rgba(255,255,255,0.22)';
@@ -174,6 +220,14 @@ export function createPlots(el, state, colors, { onCursor, onRange } = {}) {
   function showValues(x) {
     for (const h of heads) {
       if (!h.laps.length) { h.vals.innerHTML = h.spec.k === 'delta' ? '<span class="unit">tick another lap to compare</span>' : ''; continue; }
+      if (h.wheels) {
+        const l = h.laps[0], i = bsearchNearest(l.xs, x);
+        h.vals.innerHTML = h.wheels.map(w => {
+          const r = slipAt(l, w.k, i);
+          return `<span><i class="${w.dash ? 'dash' : ''}" style="--c:${w.stroke}"></i>${w.label} <span class="mono">${r == null ? '\u2014' : r.toFixed(2)}</span></span>`;
+        }).join('');
+        continue;
+      }
       h.vals.innerHTML = h.laps.map(l => {
         const i = bsearchNearest(l.xs, x);
         const raw = h.spec.k === 'delta' ? l.delta[i] : l.ch[h.spec.k][i];
