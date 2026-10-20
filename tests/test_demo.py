@@ -24,7 +24,7 @@ def demo_laps(tmp_path_factory):
 
 def test_demo_generates_valid_laps(demo_laps):
     laps, root = demo_laps
-    assert len(laps) == 3 and all(l.meta.valid and l.meta.game == "demo" for l in laps)
+    assert len(laps) == 3 and all(l.meta.valid and l.meta.source == "demo" for l in laps)
     assert all(not l.meta.out_lap and not l.meta.in_lap for l in laps)
     times = [l.meta.lap_time_ms for l in laps]
     assert len(set(times)) == 3 and all(40_000 < t < 200_000 for t in times)
@@ -72,7 +72,7 @@ def test_demo_sources_registered():
 def test_demo_on_real_track(tmp_path):
     laps = generate_demo_laps(LapStore(tmp_path), Settings(data_dir=tmp_path), laps=1,
                               track="ks_brands_hatch", layout="gp")
-    assert len(laps) == 1 and laps[0].meta.track == "ks_brands_hatch" and laps[0].meta.game == "demo"
+    assert len(laps) == 1 and laps[0].meta.track == "ks_brands_hatch" and laps[0].meta.source == "demo"
 
 
 def test_back_to_back_demo_runs_keep_all_laps(tmp_path):

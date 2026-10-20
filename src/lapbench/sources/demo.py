@@ -1,6 +1,6 @@
 """Synthetic laps so the app can be developed and shown without a sim running.
 
-Demo laps are stored under game "demo" so they never mix with real laps or personal bests.
+Demo laps are stored under source "demo" so they never mix with real laps or personal bests.
 """
 from __future__ import annotations
 
@@ -173,7 +173,7 @@ class DemoLiveSource:
 
 
 class DemoGeometryProvider:
-    """demo_ring is built in; any other track borrows the real game's geometry."""
+    """demo_ring is built in; any other track borrows Assetto Corsa's geometry."""
 
     def __init__(self, settings: Settings):
         self.settings = settings

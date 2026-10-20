@@ -28,7 +28,7 @@ def frame_from_pages(phys: bytes, graph: bytes, static: bytes, names: NamesLooku
     track, layout, car = s.track, s.trackConfiguration, s.carModel
     track_name, car_name = names(track, layout, car) if names else (None, None)
     session = SessionKey(
-        game="ac", track=track, layout=layout, car=car,
+        source="ac", track=track, layout=layout, car=car,
         session_type=SESSION_TYPES.get(g.session, "unknown"),
         driver=f"{s.playerName} {s.playerSurname}".strip(),
         track_name=track_name, car_name=car_name,

@@ -26,7 +26,7 @@ def test_frame_from_pages_maps_fields():
     assert (f.gear, f.throttle, f.brake, f.rpm, f.off_track, f.live) == (1, .5, .25, 6000, True, True)
     assert (f.completed_laps, f.last_lap_ms) == (4, 93456)
     assert abs(f.steer + .3) < 1e-6 and abs(f.speed - 123.4) < 1e-4
-    assert (f.session.game, f.session.track, f.session.layout, f.session.car) == ("ac", "ks_brands_hatch", "gp", "ks_mazda_mx5_cup")
+    assert (f.session.source, f.session.track, f.session.layout, f.session.car) == ("ac", "ks_brands_hatch", "gp", "ks_mazda_mx5_cup")
     assert (f.session.session_type, f.session.driver) == ("practice", "Max Speed")
     assert (f.x, f.y, f.z, f.track_length) == (1, 2, 3, 3908.0)
 

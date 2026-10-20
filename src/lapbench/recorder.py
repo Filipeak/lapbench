@@ -1,4 +1,4 @@
-"""Turns a stream of live frames into finished laps. Knows nothing about any particular game."""
+"""Turns a stream of live frames into finished laps. Knows nothing about any particular source."""
 from __future__ import annotations
 
 import logging
@@ -11,12 +11,13 @@ from typing import Callable
 import numpy as np
 
 from .analysis import integrate_distance, lap_distance
-from .model import CHANNELS, Lap, LapMeta, make_session_id
+from .model import WHEELS, Lap, LapMeta, make_session_id
 from .sources.base import Frame, LiveSource, SessionKey
 
 log = logging.getLogger(__name__)
 
 MIN_COVERAGE = 0.5     # laps covering less of the track than this are fragments (e.g. pit box -> line)
+_FRAME_CHANNELS = ("speed", "x", "z", "y", "throttle", "brake", "steer", "gear", "rpm")
 
 
 class _LapBuffer:
@@ -24,7 +25,7 @@ class _LapBuffer:
         self.lap_number = lap_number
         self.start_observed = start_observed
         self.clock0 = clock0
-        self.samples: dict[str, list] = {c: [] for c in CHANNELS if c != "dist"}
+        self.samples: dict[str, list] = {c: [] for c in ("time",) + _FRAME_CHANNELS + WHEELS}
         self.norm_pos: list[float] = []
         self.in_pit: list[bool] = []
         self.track_length: float | None = None
@@ -39,8 +40,10 @@ class _LapBuffer:
         self.track_length = f.track_length if f.track_length and f.track_length > 0 else None
         s = self.samples
         s["time"].append(clock - self.clock0)
-        for name in ("speed", "throttle", "brake", "steer", "gear", "rpm", "x", "y", "z"):
+        for name in _FRAME_CHANNELS:
             s[name].append(getattr(f, name))
+        for name, v in zip(WHEELS, f.wheel_speeds or (None,) * 4):
+            s[name].append(v)
         self.norm_pos.append(f.norm_pos)
         self.in_pit.append(f.in_pit_lane)
 
@@ -116,10 +119,10 @@ class LapRecorder:
     # -- session handling ---------------------------------------------------------------------
     def _start_session(self, frame: Frame) -> None:
         started = self.now().replace(microsecond=0)
-        session_id = self.new_session_id(frame.session.game, started)
+        session_id = self.new_session_id(frame.session.source, started)
         while session_id == self._session_id:      # two sessions within one second
             started += timedelta(seconds=1)
-            session_id = self.new_session_id(frame.session.game, started)
+            session_id = self.new_session_id(frame.session.source, started)
         self._session, self._session_id, self._session_started = frame.session, session_id, started
         self._prev_completed = None
         self._open = None
@@ -144,8 +147,14 @@ class LapRecorder:
                    session_started: datetime) -> Lap | None:
         if not buf.start_observed or len(buf.samples["time"]) < 2:
             return None
-        ch = {name: np.asarray(vals, dtype=np.int64 if name == "gear" else float)
-              for name, vals in buf.samples.items()}
+        ch = {}
+        for name, vals in buf.samples.items():
+            if all(v is None for v in vals):
+                continue                      # this source does not provide the channel
+            if name == "gear":
+                ch[name] = np.asarray([0 if v is None else v for v in vals], dtype=np.int64)
+            else:
+                ch[name] = np.asarray([np.nan if v is None else v for v in vals], dtype=float)
         length = buf.track_length
         if length:
             ch["dist"] = lap_distance(np.asarray(buf.norm_pos), length)
@@ -163,7 +172,7 @@ class LapRecorder:
         half = (length or ch["dist"][-1]) / 2
         in_pit = np.asarray(buf.in_pit)
         meta = LapMeta(
-            game=session.game, track=session.track, layout=session.layout, car=session.car,
+            source=session.source, track=session.track, layout=session.layout, car=session.car,
             session_id=session_id, session_started=session_started, lap_number=buf.lap_number,
             lap_time_ms=lap_time_ms, valid=not (buf.cut or buf.teleported),
             out_lap=bool(np.any(in_pit & (ch["dist"] < half))),

@@ -50,8 +50,8 @@ def _lap_summary(meta: LapMeta, tags: list[str]) -> dict:
 def _tracks(metas: list[LapMeta]) -> list[dict]:
     groups: dict[tuple, dict] = {}
     for m in metas:
-        g = groups.setdefault((m.game, m.track, m.layout), {
-            "game": m.game, "track": m.track, "layout": m.layout, "track_name": None,
+        g = groups.setdefault((m.source, m.track, m.layout), {
+            "source": m.source, "track": m.track, "layout": m.layout, "track_name": None,
             "cars": {}, "laps": 0, "last_recorded": m.session_started.isoformat()})
         g["track_name"] = g["track_name"] or m.track_name
         g["laps"] += 1
@@ -72,10 +72,10 @@ def create_app(store: LapStore, settings: Settings) -> Flask:
     app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
     providers: dict[str, object] = {}
 
-    def provider_for(game: str):
-        if game not in providers:
-            providers[game] = geometry_provider(game, settings)
-        return providers[game]
+    def provider_for(source: str):
+        if source not in providers:
+            providers[source] = geometry_provider(source, settings)
+        return providers[source]
 
     @app.get("/")
     def index():
@@ -88,7 +88,7 @@ def create_app(store: LapStore, settings: Settings) -> Flask:
     @app.get("/api/laps")
     def laps():
         a = request.args
-        metas = store.list(game=a.get("game"), track=a.get("track"), layout=a.get("layout"), car=a.get("car"))
+        metas = store.list(source=a.get("source"), track=a.get("track"), layout=a.get("layout"), car=a.get("car"))
         tags = tag_laps(metas)
         sessions, seen = [], set()
         for m in metas:
@@ -117,7 +117,7 @@ def create_app(store: LapStore, settings: Settings) -> Flask:
     @app.get("/api/geometry")
     def geometry():
         a = request.args
-        prov = provider_for(a.get("game", ""))
+        prov = provider_for(a.get("source", ""))
         geom = prov.get(a.get("track", ""), a.get("layout", "")) if prov else None
         if geom is None:
             abort(404)

@@ -5,7 +5,7 @@ import pytest
 
 from helpers import make_channels, make_meta
 from lapbench.config import load_settings
-from lapbench.model import Lap, make_session_id
+from lapbench.model import REQUIRED_CHANNELS, Lap, make_session_id
 from lapbench.storage import LapStore
 
 
@@ -19,7 +19,7 @@ def test_make_session_id():
 
 def test_lap_rejects_missing_or_unequal_channels():
     ch = make_channels(100)
-    del ch["rpm"]
+    del ch["x"]
     with pytest.raises(ValueError):
         Lap(make_meta(), ch)
     ch = make_channels(100)
@@ -93,3 +93,32 @@ def test_new_session_id_never_reuses_existing(tmp_path):
     t = datetime(2026, 10, 20, 14, 32, 5)
     a, b = store.new_session_id("ac", t), store.new_session_id("ac", t)
     assert a == "ac-20261020-143205" and b == "ac-20261020-143206"
+
+
+def test_lap_with_only_required_channels_roundtrips(tmp_path):
+    ch = {k: np.linspace(0, 1, 50) for k in REQUIRED_CHANNELS}
+    lap = Lap(make_meta(), ch)
+    LapStore(tmp_path).save(lap)
+    assert set(LapStore(tmp_path).load(lap.meta.id).channels) == set(REQUIRED_CHANNELS)
+
+
+def test_optional_channels_may_be_missing():
+    ch = make_channels(20)
+    for k in ("rpm", "throttle", "brake", "steer", "gear", "y"):
+        del ch[k]
+    Lap(make_meta(), ch)
+
+
+def test_format1_file_still_loads(tmp_path):
+    import json
+
+    meta = make_meta().to_dict()
+    meta["game"] = meta.pop("source")
+    meta["format"] = 1
+    path = tmp_path / "laps" / meta["session_id"] / "lap_002.npz"
+    path.parent.mkdir(parents=True)
+    np.savez_compressed(path, meta_json=np.array(json.dumps(meta)), **make_channels(10))
+    store = LapStore(tmp_path)
+    (m,) = store.list()
+    assert m.source == "ac" and store.load(m.id).meta.source == "ac"
+    assert store.list(source="ac") and not store.list(source="demo")

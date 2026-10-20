@@ -7,10 +7,10 @@ async function getJSON(url) {
   return res.json();
 }
 
-const query = sel => new URLSearchParams({ game: sel.game, track: sel.track, layout: sel.layout, ...(sel.car != null ? { car: sel.car } : {}) });
+const query = sel => new URLSearchParams({ source: sel.source, track: sel.track, layout: sel.layout, ...(sel.car != null ? { car: sel.car } : {}) });
 
 export const getTracks = () => getJSON('/api/tracks');
 export const getLaps = sel => getJSON(`/api/laps?${query(sel)}`);
-export const getGeometry = sel => getJSON(`/api/geometry?${new URLSearchParams({ game: sel.game, track: sel.track, layout: sel.layout })}`);
+export const getGeometry = sel => getJSON(`/api/geometry?${new URLSearchParams({ source: sel.source, track: sel.track, layout: sel.layout })}`);
 export const getLapData = (id, refId) =>
   getJSON(`/api/laps/${encodeURIComponent(id)}/data${refId && refId !== id ? `?ref=${encodeURIComponent(refId)}` : ''}`);

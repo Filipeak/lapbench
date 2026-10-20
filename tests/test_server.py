@@ -10,7 +10,7 @@ from lapbench.sources.base import TrackGeometry
 from lapbench.sources.demo import DemoGeometryProvider, generate_demo_laps
 from lapbench.storage import LapStore
 
-Q = "game=demo&track=demo_ring&layout=&car=demo_car"
+Q = "source=demo&track=demo_ring&layout=&car=demo_car"
 
 
 @pytest.fixture(scope="module")
@@ -33,7 +33,7 @@ def strict(resp):
 
 def test_tracks_endpoint(client):
     (t,) = strict(client.get("/api/tracks"))
-    assert (t["game"], t["track"], t["layout"], t["track_name"], t["laps"]) == ("demo", "demo_ring", "", "Demo Ring", 2)
+    assert (t["source"], t["track"], t["layout"], t["track_name"], t["laps"]) == ("demo", "demo_ring", "", "Demo Ring", 2)
     assert t["cars"] == [{"car": "demo_car", "car_name": "Demo Car", "laps": 2}] and t["last_recorded"]
 
 
@@ -44,7 +44,7 @@ def test_laps_endpoint_filters_and_tags(client):
     assert set(lap) >= {"id", "session_id", "session_started", "lap_number", "lap_time_ms", "valid",
                         "out_lap", "in_lap", "tags", "track_length"}
     assert sum("best" in l["tags"] for l in body["laps"]) == 1
-    assert strict(client.get("/api/laps?game=demo&track=demo_ring&layout=&car=other"))["laps"] == []
+    assert strict(client.get("/api/laps?source=demo&track=demo_ring&layout=&car=other"))["laps"] == []
 
 
 def test_lap_data_has_channels_and_delta(client):
@@ -79,17 +79,17 @@ def test_unknown_lap_404(client):
 
 
 def test_geometry_endpoint(client):
-    g = strict(client.get("/api/geometry?game=demo&track=demo_ring&layout="))
+    g = strict(client.get("/api/geometry?source=demo&track=demo_ring&layout="))
     assert g["name"] == "Demo Ring" and g["length"] > 2000
     assert 100 < len(g["center"]["x"]) <= 1500 and len(g["left"]["x"]) == len(g["center"]["x"])
-    assert client.get("/api/geometry?game=demo&track=nowhere&layout=").status_code == 404
-    assert client.get("/api/geometry?game=unknown_game&track=x&layout=").status_code == 404
+    assert client.get("/api/geometry?source=demo&track=nowhere&layout=").status_code == 404
+    assert client.get("/api/geometry?source=unknown_source&track=x&layout=").status_code == 404
 
 
 def test_geometry_without_edges(client, monkeypatch):
     centre = np.c_[np.cos(np.linspace(0, 6, 50)), np.sin(np.linspace(0, 6, 50))]
     monkeypatch.setattr(DemoGeometryProvider, "get", lambda self, t, l: TrackGeometry(6.0, centre, None, None))
-    g = strict(client.get("/api/geometry?game=demo&track=bare&layout="))
+    g = strict(client.get("/api/geometry?source=demo&track=bare&layout="))
     assert g["left"] is None and g["right"] is None and len(g["center"]["z"]) == 50
 
 
@@ -109,4 +109,4 @@ def test_cli_import_saves_lap(tmp_path):
                    "1,50,1,0,0,2,4000,14,0,0\n", encoding="utf-8")
     assert main(["--data-dir", str(tmp_path / "d"), "import", str(csv), "--track", "spa"]) == 0
     (m,) = LapStore(tmp_path / "d").list()
-    assert (m.game, m.track) == ("csv", "spa")
+    assert (m.source, m.track) == ("csv", "spa")

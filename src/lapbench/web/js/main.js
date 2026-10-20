@@ -19,8 +19,8 @@ const state = createState({
 const colors = new ColorSlots();
 const dataCache = new Map();          // `${id}|${ref}` -> {channels, delta}
 
-const trackKey = t => `${t.game}|${t.track}|${t.layout}`;
-const trackLabel = t => (t.track_name || [t.track, t.layout].filter(Boolean).join(' · ')) + (t.game === 'demo' ? '  (demo)' : '');
+const trackKey = t => `${t.source}|${t.track}|${t.layout}`;
+const trackLabel = t => (t.track_name || [t.track, t.layout].filter(Boolean).join(' · ')) + (t.source === 'demo' ? '  (demo)' : '');
 
 function renderSelectors() {
   const { tracks, selection } = state.get();
@@ -36,7 +36,7 @@ function renderSelectors() {
 }
 
 function selectionFor(track, car) {
-  return { game: track.game, track: track.track, layout: track.layout, car: car ?? track.cars[0].car };
+  return { source: track.source, track: track.track, layout: track.layout, car: car ?? track.cars[0].car };
 }
 
 let tracksJson = '';

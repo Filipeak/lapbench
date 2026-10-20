@@ -22,7 +22,7 @@ def test_lap_time_uses_official_time():
 def test_meta_from_session_and_settings():
     lap = record(laps=1.2)[0]
     m = lap.meta
-    assert (m.game, m.track, m.car, m.sample_hz, m.track_length) == ("test", "t", "c", 60.0, 1000.0)
+    assert (m.source, m.track, m.car, m.sample_hz, m.track_length) == ("test", "t", "c", 60.0, 1000.0)
     assert m.session_id == "test-20261020-140000" and m.valid and not m.out_lap and not m.in_lap
 
 
@@ -119,3 +119,52 @@ def test_recorders_sharing_a_store_never_collide(tmp_path):
             rec.feed(frame, t)
         rec.flush()
     assert len(store.list()) == 2
+
+
+def _record_frames(frames):
+    from datetime import datetime
+
+    from lapbench.recorder import LapRecorder
+
+    laps = []
+    rec = LapRecorder(laps.append, now=lambda: datetime(2026, 10, 20, 12, 0, 0))
+    for frame, t in frames:
+        rec.feed(frame, t)
+    rec.flush()
+    return laps
+
+
+def test_optional_channels_absent_are_not_stored():
+    import dataclasses
+
+    from helpers import synthetic_frames
+
+    bare = [(dataclasses.replace(f, throttle=None, brake=None, steer=None, gear=None, rpm=None, y=None)
+             if f else f, t) for f, t in synthetic_frames(laps=1.2)]
+    (lap,) = _record_frames(bare)
+    assert set(lap.channels) == {"time", "dist", "speed", "x", "z"}
+
+
+def test_wheel_speeds_become_four_channels():
+    import dataclasses
+
+    from helpers import synthetic_frames
+
+    frames = [(dataclasses.replace(f, wheel_speeds=(1.0, 2.0, 3.0, 4.0)) if f else f, t)
+              for f, t in synthetic_frames(laps=1.2)]
+    (lap,) = _record_frames(frames)
+    assert np.all(lap.channels["wheel_rl"] == 3.0) and np.all(lap.channels["wheel_fl"] == 1.0)
+    assert "wheel_fl" not in _record_frames(synthetic_frames(laps=1.2))[0].channels
+
+
+def test_partially_missing_optional_channel_is_nan():
+    import dataclasses
+
+    from helpers import synthetic_frames
+
+    frames = list(synthetic_frames(laps=1.2))
+    for i in (2000, 2001, 2002):
+        f, t = frames[i]
+        frames[i] = (dataclasses.replace(f, throttle=None), t)
+    (lap,) = _record_frames(frames)
+    assert int(np.isnan(lap.channels["throttle"]).sum()) == 3

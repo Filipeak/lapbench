@@ -23,10 +23,10 @@ class LapStore:
     def _path(self, session_id: str, lap_number: int) -> Path:
         return self.laps_dir / session_id / f"lap_{lap_number:03d}.npz"
 
-    def new_session_id(self, game: str, started: datetime) -> str:
+    def new_session_id(self, source: str, started: datetime) -> str:
         """A session id no other session in this store uses; reserved atomically by creating its folder."""
         while True:
-            session_id = make_session_id(game, started)
+            session_id = make_session_id(source, started)
             try:
                 (self.laps_dir / session_id).mkdir(parents=True, exist_ok=False)
                 return session_id
@@ -57,8 +57,8 @@ class LapStore:
         self._meta_cache[path] = (mtime, meta)
         return meta
 
-    def list(self, game=None, track=None, layout=None, car=None) -> list[LapMeta]:
-        wanted = {"game": game, "track": track, "layout": layout, "car": car}
+    def list(self, source=None, track=None, layout=None, car=None) -> list[LapMeta]:
+        wanted = {"source": source, "track": track, "layout": layout, "car": car}
         metas = []
         for path in sorted(self.laps_dir.glob("*/lap_*.npz")):
             meta = self._read_meta(path)

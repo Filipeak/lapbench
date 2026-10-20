@@ -1,4 +1,4 @@
-"""The canonical lap format every source converts into."""
+"""The canonical lap format: the contract every source plugin delivers."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, fields
@@ -6,21 +6,26 @@ from datetime import datetime
 
 import numpy as np
 
-# time s, dist m, speed km/h, throttle 0-1, brake 0-1, steer -1..1, gear int (-1 R, 0 N),
-# rpm, x/y/z world metres (same frame as the track geometry)
-CHANNELS: tuple[str, ...] = ("time", "dist", "speed", "throttle", "brake", "steer", "gear", "rpm", "x", "y", "z")
-FORMAT_VERSION = 1
+# Required: time s, dist m (from the line), speed km/h, x/z metres in a flat local frame shared
+# with the source's track geometry.
+REQUIRED_CHANNELS: tuple[str, ...] = ("time", "dist", "speed", "x", "z")
+# Optional: throttle/brake 0-1, steer -1..1, gear int (-1 R, 0 N), rpm, y metres,
+# wheel_* = each wheel's linear speed in km/h (FL, FR, RL, RR).
+WHEELS: tuple[str, ...] = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
+OPTIONAL_CHANNELS: tuple[str, ...] = ("throttle", "brake", "steer", "gear", "rpm", "y") + WHEELS
+CHANNELS: tuple[str, ...] = REQUIRED_CHANNELS + OPTIONAL_CHANNELS
+FORMAT_VERSION = 2
 
 _DATETIME_FIELDS = ("session_started", "recorded_at")
 
 
-def make_session_id(game: str, started: datetime) -> str:
-    return f"{game}-{started:%Y%m%d-%H%M%S}"
+def make_session_id(source: str, started: datetime) -> str:
+    return f"{source}-{started:%Y%m%d-%H%M%S}"
 
 
 @dataclass
 class LapMeta:
-    game: str
+    source: str                 # plugin id that produced the lap, e.g. "ac"
     track: str
     layout: str
     car: str
@@ -52,6 +57,8 @@ class LapMeta:
     @classmethod
     def from_dict(cls, d: dict) -> LapMeta:
         known = {f.name for f in fields(cls)}
+        if "source" not in d and "game" in d:          # format 1
+            d = {**d, "source": d["game"]}
         kw = {k: v for k, v in d.items() if k in known}
         for key in _DATETIME_FIELDS:
             kw[key] = datetime.fromisoformat(kw[key])
@@ -64,7 +71,7 @@ class Lap:
     channels: dict[str, np.ndarray]
 
     def __post_init__(self) -> None:
-        missing = [c for c in CHANNELS if c not in self.channels]
+        missing = [c for c in REQUIRED_CHANNELS if c not in self.channels]
         if missing:
             raise ValueError(f"lap is missing channels: {', '.join(missing)}")
         lengths = {name: len(arr) for name, arr in self.channels.items()}

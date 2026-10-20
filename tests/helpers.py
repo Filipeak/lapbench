@@ -8,7 +8,7 @@ from lapbench.model import CHANNELS, LapMeta
 
 def make_meta(**kw) -> LapMeta:
     base = dict(
-        game="ac", track="t", layout="", car="c1",
+        source="ac", track="t", layout="", car="c1",
         session_id="ac-20261020-143200", session_started=datetime(2026, 10, 20, 14, 32, 0),
         lap_number=2, lap_time_ms=60_000, valid=True, out_lap=False, in_lap=False,
         track_length=1000.0, sample_hz=60.0, recorded_at=datetime(2026, 10, 20, 14, 34, 0),

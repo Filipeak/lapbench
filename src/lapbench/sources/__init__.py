@@ -1,4 +1,4 @@
-"""Plugin registries. Sources register themselves here; callers never import a game directly."""
+"""Plugin registries. Sources register themselves here; callers never import a source directly."""
 from __future__ import annotations
 
 import importlib
@@ -25,9 +25,9 @@ def register_live_source(name: str):
     return deco
 
 
-def register_geometry(game: str):
+def register_geometry(source: str):
     def deco(factory):
-        _GEOMETRY[game] = factory
+        _GEOMETRY[source] = factory
         return factory
     return deco
 
@@ -47,8 +47,8 @@ def live_source_names() -> list[str]:
     return sorted(_LIVE)
 
 
-def geometry_provider(game: str, settings: Settings) -> TrackGeometryProvider | None:
-    factory = _GEOMETRY.get(game)
+def geometry_provider(source: str, settings: Settings) -> TrackGeometryProvider | None:
+    factory = _GEOMETRY.get(source)
     return factory(settings) if factory else None
 
 

@@ -40,7 +40,7 @@ def test_replay_feeds_recorder(tmp_path):
     laps = []
     replay_capture(path, LapRecorder(laps.append))
     assert [l.meta.lap_time_ms for l in laps] == [61234]
-    assert laps[0].meta.game == "ac" and laps[0].meta.track == "t"
+    assert laps[0].meta.source == "ac" and laps[0].meta.track == "t"
 
 
 class FakeSource:

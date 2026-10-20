@@ -54,7 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     imp = sub.add_parser("import", help="import laps from a file")
     imp.add_argument("file", type=Path)
-    imp.add_argument("--game")
+    imp.add_argument("--source", help="source id stored with the imported laps (default: the importer's)")
     imp.add_argument("--track")
     imp.add_argument("--layout")
     imp.add_argument("--car")
@@ -189,7 +189,7 @@ def cmd_import(args) -> int:
     store = LapStore(settings.data_dir)
     try:
         importer = importer_for(args.file)
-        laps = importer.load(args.file, game=args.game, track=args.track, layout=args.layout, car=args.car)
+        laps = importer.load(args.file, source=args.source, track=args.track, layout=args.layout, car=args.car)
     except (OSError, ValueError) as exc:
         print(f"cannot import {args.file}: {exc}", file=sys.stderr)
         return 1

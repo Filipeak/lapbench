@@ -20,7 +20,7 @@ def _write(path, rows=600, header=HEADER):
 
 def test_csv_import_one_lap(tmp_path):
     (lap,) = CsvImporter().load(_write(tmp_path / "lap.csv"), track="spa")
-    assert lap.meta.track == "spa" and lap.meta.game == "csv" and lap.meta.car == "unknown"
+    assert lap.meta.track == "spa" and lap.meta.source == "csv" and lap.meta.car == "unknown"
     assert lap.meta.lap_time_ms == 59_900 and lap.meta.lap_number == 1
     assert abs(lap.channels["dist"][-1] - 1198) < 1
     assert lap.channels["gear"].dtype.kind == "i" and abs(lap.meta.sample_hz - 10) < 0.01
@@ -35,10 +35,17 @@ def test_csv_import_keeps_given_dist_and_lap_time(tmp_path):
 
 
 def test_csv_missing_channel_raises(tmp_path):
-    with pytest.raises(ValueError, match="rpm"):
-        CsvImporter().load(_write(tmp_path / "bad.csv", header="time,speed,throttle,brake,steer,gear,x,y,z\n"))
+    with pytest.raises(ValueError, match="missing columns: x"):
+        CsvImporter().load(_write(tmp_path / "bad.csv", header="time,speed,throttle,brake,steer,gear,rpm,y,z\n"))
 
 
 def test_importer_for_picks_csv():
     import lapbench.sources.csv_import  # noqa: F401
     assert importer_for(Path("a.CSV")).name == "csv"
+
+
+def test_csv_minimal_columns(tmp_path):
+    p = tmp_path / "gps.csv"
+    p.write_text("time,speed,x,z\n0,100,0,0\n1,100,27.8,0\n2,100,55.6,0\n", encoding="utf-8")
+    (lap,) = CsvImporter().load(p)
+    assert set(lap.channels) == {"time", "dist", "speed", "x", "z"}
