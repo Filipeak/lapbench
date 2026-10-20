@@ -20,7 +20,7 @@ const colors = new ColorSlots();
 const dataCache = new Map();          // `${id}|${ref}` -> {channels, delta}
 
 const trackKey = t => `${t.source}|${t.track}|${t.layout}`;
-const trackLabel = t => (t.track_name || [t.track, t.layout].filter(Boolean).join(' · ')) + (t.source === 'demo' ? '  (demo)' : '');
+const trackLabel = t => `${t.track_name || [t.track, t.layout].filter(Boolean).join(' ')} · ${t.source_name || t.source}`;
 
 function renderSelectors() {
   const { tracks, selection } = state.get();

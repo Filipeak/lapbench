@@ -21,6 +21,8 @@ from werkzeug.serving import make_server
 
 from lapbench.config import Settings
 from lapbench.server import create_app
+from lapbench.sources import load_plugins
+from lapbench.sources.csv_import import CsvImporter
 from lapbench.sources.demo import generate_demo_laps
 from lapbench.storage import LapStore
 
@@ -80,51 +82,64 @@ def find_edge() -> str | None:
     return next((p for p in EDGE_PATHS if Path(p).exists()), None) or shutil.which("msedge")
 
 
-def checks_for(dom: Node, empty: bool) -> list[tuple[str, bool]]:
-    if empty:
+DEMO_CHARTS = 7
+
+
+def checks_for(dom: Node, mode: str) -> list[tuple[str, bool]]:
+    if mode == "empty":
         return [("empty state visible", "No laps yet" in dom.all_text() and "hidden" not in dom.find(id="empty").attrs),
                 ("main hidden", "hidden" in dom.find(id="main").attrs)]
     laps = dom.find(id="laps")
     rows = laps.find(tag="tbody").find_all(tag="tr") if laps else []
     out = [
-        ("lap rows + session header >= 4", len(rows) >= 4),
+        ("lap rows + session header", len(rows) >= 2),
         ("session header row", any("sess" in (r.attrs.get("class") or "") for r in rows)),
         ("track selector populated", len(dom.find(id="track").find_all(tag="option")) >= 1),
         ("car selector populated", len(dom.find(id="car").find_all(tag="option")) >= 1),
         ("best lap ticked by default", sum("checked" in i.attrs for i in laps.find_all(tag="input")) >= 1),
         ("empty state hidden", "hidden" in dom.find(id="empty").attrs),
     ]
-    for extra in EXTRA_CHECKS:
-        out.extend(extra(dom))
-    return out
+    return out + (demo_checks(dom) if mode == "demo" else csv_checks(dom))
 
 
-EXTRA_CHECKS: list = []   # later tasks append (dom) -> [(name, ok)] callables
-
-
-def plot_checks(dom):
-    return [("7 uPlot charts", len(dom.find_all(cls="uplot")) == 7),
-            ("readout panel rendered", bool(dom.find(id="ro").all_text().strip()))]
-
-
-EXTRA_CHECKS.append(plot_checks)
-
-
-def map_checks(dom):
+def demo_checks(dom):
     svg = dom.find(id="map")
     ticked = sum("checked" in i.attrs for i in dom.find(id="laps").find_all(tag="input"))
-    return [("map has a track surface", len(svg.find_all(tag="polygon")) == 1),
+    return [(f"{DEMO_CHARTS} uPlot charts", len(dom.find_all(cls="uplot")) == DEMO_CHARTS),
+            ("readout panel rendered", bool(dom.find(id="ro").all_text().strip())),
+            ("map has a track surface", len(svg.find_all(tag="polygon")) == 1),
             ("map has 2 edges + 1 line per ticked lap", len(svg.find_all(tag="polyline")) == 2 + ticked),
             ("map has a viewBox", bool(svg.attrs.get("viewbox"))),
-            ("maximize button", dom.find(id="maxbtn") is not None)]
+            ("maximize button", dom.find(id="maxbtn") is not None),
+            ("track label names the source", "Demo" in dom.find(id="track").all_text())]
 
 
-EXTRA_CHECKS.append(map_checks)
+def csv_checks(dom):
+    """A lap with only the required channels (time, speed, x, z), like a GPS logger."""
+    svg = dom.find(id="map")
+    plots_text = dom.find(id="plots").all_text()
+    return [("only delta + speed charts", len(dom.find_all(cls="uplot")) == 2),
+            ("no pedal / gear / rpm plots", not any(w in plots_text for w in ("Throttle", "Brake", "Gear", "RPM"))),
+            ("map draws the line without edges", len(svg.find_all(tag="polygon")) == 0
+             and len(svg.find_all(tag="polyline")) == 1),
+            ("track label names the source", "CSV import" in dom.find(id="track").all_text())]
+
+
+def write_minimal_csv(path: Path) -> Path:
+    import math
+    r, lines = 150.0, ["time,speed,x,z"]
+    for i in range(int(2 * math.pi * r / 20 * 10)):
+        t = i / 10
+        a = 20 * t / r
+        lines.append(f"{t},72,{r * math.cos(a):.2f},{r * math.sin(a):.2f}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--empty", action="store_true")
+    ap.add_argument("--csv-minimal", action="store_true", help="one imported lap with only required channels")
     ap.add_argument("--track", default="demo_ring")
     ap.add_argument("--layout", default="")
     ap.add_argument("--screenshot", type=Path)
@@ -139,8 +154,13 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         settings = Settings(data_dir=root)
-        if not args.empty:
+        mode = "empty" if args.empty else "csv" if args.csv_minimal else "demo"
+        if mode == "demo":
             generate_demo_laps(LapStore(root), settings, laps=3, track=args.track, layout=args.layout)
+        elif mode == "csv":
+            load_plugins()
+            for lap in CsvImporter().load(write_minimal_csv(root / "gps.csv"), track="gps_test"):
+                LapStore(root).save(lap)
         server = make_server("127.0.0.1", 0, create_app(LapStore(root), settings), threaded=True)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = f"http://127.0.0.1:{server.server_port}/"
@@ -153,7 +173,7 @@ def main() -> int:
         server.shutdown()
     builder = TreeBuilder()
     builder.feed(dom_html)
-    results = checks_for(builder.root, args.empty)
+    results = checks_for(builder.root, mode)
     for name, ok in results:
         print(f"{'PASS' if ok else 'FAIL'}  {name}")
     failed = [n for n, ok in results if not ok]

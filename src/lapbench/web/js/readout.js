@@ -20,15 +20,17 @@ export function readoutHtml(plotted, idx) {
   if (!idx) return '<span class="none">Hover the plots or the map to read exact values.</span>';
   const multi = new Set(plotted.map(l => l.meta.session_id)).size > 1;
   const cell = (l, html) => `<span class="v">${html}</span>`;
-  const row = (label, fn) => `<span class="k">${label}</span>` + plotted.map(l => cell(l, fn(l, idx[l.id]))).join('');
+  const has = k => plotted.some(l => k in l.ch);
+  const row = (label, fn, k) => (k && !has(k) ? '' : `<span class="k">${label}</span>`
+    + plotted.map(l => cell(l, k && !(k in l.ch) ? '—' : fn(l, idx[l.id]))).join(''));
   const num = (v, unit, big) => `<span class="${big ? 'big' : ''}">${v}</span>${unit ? `<span class="u">${unit}</span>` : ''}`;
   return `<span></span>` + plotted.map(l => `<span class="hd"><span class="sw" style="background:${l.color}"></span> ${escapeHtml(lapLabel(l.meta, multi))}</span>`).join('')
-    + row('Speed', (l, i) => num(Math.round(l.ch.speed[i]), 'km/h', true))
-    + row('Gear', (l, i) => num(fmtGear(l.ch.gear[i]), '', true))
-    + row('Throttle', (l, i) => num(Math.round(l.ch.throttle[i] * 100), '%'))
-    + row('Brake', (l, i) => num(Math.round(l.ch.brake[i] * 100), '%'))
-    + row('Steering', (l, i) => num(Math.round(l.ch.steer[i] * 100), '%'))
-    + row('RPM', (l, i) => num(Math.round(l.ch.rpm[i]), ''))
+    + row('Speed', (l, i) => num(Math.round(l.ch.speed[i]), 'km/h', true), 'speed')
+    + row('Gear', (l, i) => num(fmtGear(l.ch.gear[i]), '', true), 'gear')
+    + row('Throttle', (l, i) => num(Math.round(l.ch.throttle[i] * 100), '%'), 'throttle')
+    + row('Brake', (l, i) => num(Math.round(l.ch.brake[i] * 100), '%'), 'brake')
+    + row('Steering', (l, i) => num(Math.round(l.ch.steer[i] * 100), '%'), 'steer')
+    + row('RPM', (l, i) => num(Math.round(l.ch.rpm[i]), ''), 'rpm')
     + row('Delta', (l, i) => {
       if (l.isRef) return '<span class="u">ref</span>';
       const d = l.delta ? l.delta[i] : null;

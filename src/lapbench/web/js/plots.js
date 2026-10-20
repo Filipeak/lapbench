@@ -40,16 +40,26 @@ export function yRange(spec, arrays) {
   return [lo - pad, hi + pad];
 }
 
-/** [[xs, ys], ...] -> [mergedXs, ys1, ys2, ...] with null where a series has no sample. */
+/**
+ * [[xs, ys], ...] -> [mergedXs, ys1, ys2, ...]. Where a series has no sample at a merged x the value is
+ * `undefined` (uPlot skips undefined when snapping each series' hover dot; null would be a real gap).
+ */
 export function alignSeries(series) {
   if (series.length === 1) return [series[0][0], series[0][1]];
   const xs = [...new Set(series.flatMap(([x]) => x))].sort((a, b) => a - b);
   const at = new Map(xs.map((x, i) => [x, i]));
   return [xs, ...series.map(([x, y]) => {
-    const out = new Array(xs.length).fill(null);
+    const out = new Array(xs.length).fill(undefined);
     x.forEach((xv, i) => { out[at.get(xv)] = y[i]; });
     return out;
   })];
+}
+
+const hasChannel = (lap, spec) => spec.k in lap.ch;
+
+/** The charts to draw: delta always, every other channel only if some plotted lap has it. */
+export function availableSpecs(plotted) {
+  return CHANNEL_SPECS.filter(spec => spec.k === 'delta' || plotted.some(l => hasChannel(l, spec)));
 }
 
 const fmtValue = (spec, v) => {
@@ -79,7 +89,7 @@ export function createPlots(el, state, colors, { onCursor, onRange } = {}) {
   }
 
   function seriesFor(spec) {
-    const laps = spec.k === 'delta' ? plotted.filter(l => !l.isRef && l.delta) : plotted;
+    const laps = spec.k === 'delta' ? plotted.filter(l => !l.isRef && l.delta) : plotted.filter(l => hasChannel(l, spec));
     const scale = spec.scale || 1;
     const ys = laps.map(l => (spec.k === 'delta' ? l.delta : l.ch[spec.k]).map(v => (v == null ? null : v * scale)));
     return { laps, ys };
@@ -103,8 +113,9 @@ export function createPlots(el, state, colors, { onCursor, onRange } = {}) {
     const ref = plotted.find(l => l.isRef);
     const sync = uPlot.sync(`plots-${mode}`);
     const width = el.clientWidth;
-    CHANNEL_SPECS.forEach((spec, ci) => {
-      const last = ci === CHANNEL_SPECS.length - 1;
+    const specs = availableSpecs(plotted);
+    specs.forEach((spec, ci) => {
+      const last = ci === specs.length - 1;
       const box = document.createElement('div');
       box.className = 'p';
       box.innerHTML = header(spec, ref ? `Lap ${ref.meta.lap_number}` : 'reference');
