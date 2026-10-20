@@ -2,7 +2,7 @@
 
 import { pickReference } from './lapsPanel.js';
 import { lapLabel } from './readout.js';
-import { bsearchNearest, escapeHtml, fmtClock, fmtDelta } from './util.js';
+import { bsearchNearest, escapeHtml, fmtDelta } from './util.js';
 
 export const CHANNEL_SPECS = [
   { k: 'delta', name: 'Delta', unit: 's', h: 90 },
@@ -48,6 +48,22 @@ export function pickWheelLap(plotted, chosenId) {
 }
 
 export const fmtGear = g => (g == null ? '—' : g < 0 ? 'R' : g === 0 ? 'N' : String(g));
+// fewest decimals (0-3) that write x exactly, e.g. 0.25 -> 2
+const decimalsFor = x => [0, 1, 2, 3].find(d => Math.abs(x * 10 ** d - Math.round(x * 10 ** d)) < 1e-6) ?? 3;
+
+/** x-axis tick labels: as many decimals as the tick spacing `incr` needs, so ticks never repeat or round. */
+export function axisLabels(vals, incr, mode) {
+  if (mode === 'dist') {
+    const d = decimalsFor(incr / 1000);
+    return vals.map(v => `${(v / 1000).toFixed(d)} km`);
+  }
+  const d = decimalsFor(incr);
+  return vals.map(v => {
+    const m = Math.floor(v / 60), s = v - m * 60;
+    return `${m}:${s.toFixed(d).padStart(d ? 3 + d : 2, '0')}`;
+  });
+}
+
 /** Gear ticks; with room for fewer than every gear, every 2nd (3rd, ...) gear counted from N. */
 export const gearSplits = (min, max, maxTicks = Infinity) => {
   const lo = Math.ceil(min), hi = Math.floor(max);
@@ -180,8 +196,8 @@ export function createPlots(el, state, colors, { onCursor, onRange } = {}) {
                   points: { size: 7, width: 2, stroke: '#0c0d10' } },
         scales: { x: { time: false, range: (u, min, max) => [min ?? full[0], max ?? full[1]] }, y: { range: () => range } },
         axes: [
-          { ...AXIS, size: last ? X_AXIS_H : 0, ticks: { ...AXIS.ticks, show: last },
-            values: (u, vals) => vals.map(v => (!last ? '' : mode === 'dist' ? `${(v / 1000).toFixed(1)} km` : fmtClock(v))) },
+          { ...AXIS, size: last ? X_AXIS_H : 0, ticks: { ...AXIS.ticks, show: last }, space: mode === 'dist' ? 80 : 60,
+            values: (u, vals, axis, space, incr) => (last ? axisLabels(vals, incr, mode) : vals.map(() => '')) },
           yAxis,
         ],
         series: [{}, ...(spec.wheels

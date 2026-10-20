@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHANNEL_SPECS, WHEEL_STYLES, alignSeries, availableSpecs, fmtGear, gearSplits, pickWheelLap, slipRatio, yRange } from '../plots.js';
+import { CHANNEL_SPECS, WHEEL_STYLES, alignSeries, availableSpecs, axisLabels, fmtGear, gearSplits, pickWheelLap, slipRatio, yRange } from '../plots.js';
 
 const spec = k => CHANNEL_SPECS.find(s => s.k === k);
 
@@ -58,4 +58,14 @@ test('slip chart appears only for laps with wheel speeds', () => {
 test('wheel styles: left violet, right pink, rears dashed', () => {
   assert.deepEqual(WHEEL_STYLES.map(w => [w.label, w.stroke, !!w.dash]),
     [['FL', '#9085e9', false], ['FR', '#d55181', false], ['RL', '#9085e9', true], ['RR', '#d55181', true]]);
+});
+test('distance axis labels carry as many decimals as the tick spacing needs (no repeats, no 250 m shown as 0.3)', () => {
+  assert.deepEqual(axisLabels([0, 250, 500, 750], 250, 'dist'), ['0.00 km', '0.25 km', '0.50 km', '0.75 km']);
+  assert.deepEqual(axisLabels([0, 50, 100], 50, 'dist'), ['0.00 km', '0.05 km', '0.10 km']);
+  assert.deepEqual(axisLabels([1000, 2000], 1000, 'dist'), ['1 km', '2 km']);
+});
+test('time axis labels show tenths when ticks are closer than a second', () => {
+  assert.deepEqual(axisLabels([60, 70, 80], 10, 'time'), ['1:00', '1:10', '1:20']);
+  assert.deepEqual(axisLabels([12, 12.5, 13], 0.5, 'time'), ['0:12.0', '0:12.5', '0:13.0']);
+  assert.deepEqual(axisLabels([0, 2.5, 5], 2.5, 'time'), ['0:00.0', '0:02.5', '0:05.0']);
 });
