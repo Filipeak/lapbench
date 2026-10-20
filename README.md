@@ -1,6 +1,6 @@
 # lapbench
 
-Record, import and analyse racing laps from any telemetry source. You get synced plots of speed, pedals, wheel slip, steering, gear, RPM and the time delta, plus a zoomable track map with the real track edges and your racing line, so you can compare laps.
+Record, import and analyse racing laps from any telemetry source. You get synced plots of speed, pedals, wheel slip, steering, gear, RPM and the time delta, plus a zoomable track map with the real track edges and your racing line and a G-G circle (sideways against forward/back G), so you can compare laps.
 
 Sources are plugins inside this project (`src/lapbench/sources/`). Assetto Corsa (via its live shared memory) is the first one. See [docs/plugins.md](docs/plugins.md) for the data contract and how to add a source.
 

@@ -2,6 +2,7 @@
 
 import { getGeometry, getLapData, getLaps, getTracks } from './api.js';
 import { ColorSlots } from './colors.js';
+import { createGG } from './ggCircle.js';
 import { bindLapsPanel, defaultTicks, pickReference } from './lapsPanel.js';
 import { createPlots } from './plots.js';
 import { fmtCursorX, renderReadout } from './readout.js';
@@ -107,6 +108,7 @@ function bindTopBar() {
 
 let plots = null;
 let map = null;
+let gg = null;
 
 /** Move every readout to x (metres or seconds, depending on the mode). */
 function showCursor(x) {
@@ -122,8 +124,12 @@ function bindMap() {
     { wrap: $('#mapwrap'), svg: $('#map'), panel: $('#map-panel'), backdrop: $('#backdrop'), maxBtn: $('#maxbtn') },
     { onHoverX: x => { showCursor(x); plots.setCursorX(x); } },
   );
-  app.onCursor = (x, idx) => map.setCursor(idx);
-  state.on('xRange', ({ xRange }) => (xRange ? map.fitRange(...xRange) : map.fitAll()));
+  gg = createGG($('#gg'));
+  app.onCursor = (x, idx) => { map.setCursor(idx); gg.setCursor(idx); };
+  state.on('xRange', ({ xRange }) => {
+    if (xRange) map.fitRange(...xRange); else map.fitAll();
+    gg.setRange(xRange);
+  });
   state.on('selection', async ({ selection }) => {
     const geometry = await getGeometry(selection).catch(() => null);
     if (state.get().selection === selection) map.setGeometry(geometry);
@@ -139,6 +145,7 @@ function bindPlots() {
     plots.rebuild();
     map.setLaps(plots.laps());
     map.setCursor(null);
+    gg.setLaps(plots.laps(), state.get().xRange);
     renderReadout([$('#ro'), $('#ro-max')], plots.laps(), null);
     $('#ro-x').textContent = '';
   };

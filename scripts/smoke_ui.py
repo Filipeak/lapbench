@@ -111,7 +111,9 @@ def demo_checks(dom):
             ("map has a viewBox", bool(svg.attrs.get("viewbox"))),
             ("maximize button", dom.find(id="maxbtn") is not None),
             ("track label names the source", "Demo" in dom.find(id="track").all_text()),
-            ("wheel slip chart present", "Wheel slip" in dom.find(id="plots").all_text())]
+            ("wheel slip chart present", "Wheel slip" in dom.find(id="plots").all_text()),
+            ("G-G circle shown under the plots", "hidden" not in dom.find(id="gg").attrs
+             and len(dom.find(id="gg").find_all(tag="canvas")) == 2)]
 
 
 def csv_checks(dom):
@@ -122,7 +124,8 @@ def csv_checks(dom):
             ("no pedal / gear / rpm plots", not any(w in plots_text for w in ("Throttle", "Brake", "Gear", "RPM"))),
             ("map draws the line without edges", len(svg.find_all(tag="polygon")) == 0
              and len(svg.find_all(tag="polyline")) == 1),
-            ("track label names the source", "CSV import" in dom.find(id="track").all_text())]
+            ("track label names the source", "CSV import" in dom.find(id="track").all_text()),
+            ("no G-G circle without G data", "hidden" in dom.find(id="gg").attrs)]
 
 
 def write_minimal_csv(path: Path) -> Path:
