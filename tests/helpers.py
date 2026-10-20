@@ -102,3 +102,22 @@ def record(**scenario):
         rec.feed(frame, t)
     rec.flush()
     return laps
+
+
+def ac_pages(**fields) -> tuple[bytes, bytes, bytes]:
+    """Build AC shared-memory pages (physics, graphics, static) with the given fields set."""
+    from telemetry.sources.ac.shm import SPageFilePhysics, SPageFileGraphic, SPageFileStatic
+
+    pages = (SPageFilePhysics(), SPageFileGraphic(), SPageFileStatic())
+    for name, value in fields.items():
+        targets = [p for p in pages if any(f[0] == name for f in p._fields_)]
+        if not targets:
+            raise KeyError(name)
+        for page in targets:
+            if isinstance(value, (tuple, list)):
+                arr = getattr(page, name)
+                for i, v in enumerate(value):
+                    arr[i] = v
+            else:
+                setattr(page, name, value)
+    return tuple(bytes(p) for p in pages)
