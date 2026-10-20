@@ -21,10 +21,11 @@ _FRAME_CHANNELS = ("speed", "x", "z", "y", "throttle", "brake", "steer", "gear",
 
 
 class _LapBuffer:
-    def __init__(self, lap_number: int, start_observed: bool, clock0: float):
+    def __init__(self, lap_number: int, start_observed: bool, clock0: float, timed_by_source: bool = True):
         self.lap_number = lap_number
         self.start_observed = start_observed
         self.clock0 = clock0
+        self.timed_by_source = timed_by_source    # False: the source's lap timer also counts time before clock0
         self.samples: dict[str, list] = {c: [] for c in ("time",) + _FRAME_CHANNELS + WHEELS}
         self.norm_pos: list[float] = []
         self.in_pit: list[bool] = []
@@ -32,10 +33,14 @@ class _LapBuffer:
         self.cut = False
         self.teleported = False
 
+    def jump(self, f: Frame) -> float:
+        """Distance from the last sample to `f` (0 for the first)."""
+        if not self.samples["x"]:
+            return 0.0
+        return math.hypot(f.x - self.samples["x"][-1], f.z - self.samples["z"][-1])
+
     def add(self, f: Frame, clock: float, teleport_m: float) -> None:
-        if self.samples["x"]:
-            jump = math.hypot(f.x - self.samples["x"][-1], f.z - self.samples["z"][-1])
-            self.teleported |= jump > teleport_m
+        self.teleported |= self.jump(f) > teleport_m
         self.cut |= f.off_track
         self.track_length = f.track_length if f.track_length and f.track_length > 0 else None
         s = self.samples
@@ -109,6 +114,10 @@ class LapRecorder:
         elif self._open is None:
             # first frame of a session: only an out lap from the pits has an observed start
             self._open = _LapBuffer(frame.completed_laps + 1, frame.in_pit_lane, self._clock)
+        elif frame.in_pit_lane and self._open.jump(frame) > self.teleport_m:
+            # sent back to the pits: the lap so far never reaches the line, and what follows is an out lap
+            log.info("lap %d abandoned: car returned to the pits", self._open.lap_number)
+            self._open = _LapBuffer(frame.completed_laps + 1, True, self._clock, timed_by_source=False)
         self._prev_completed = frame.completed_laps
         self._open.add(frame, self._clock, self.teleport_m)
 
@@ -164,7 +173,8 @@ class LapRecorder:
             ch["dist"] = integrate_distance(ch["speed"], ch["time"])
 
         span = ch["time"][-1]
-        lap_time_ms = int(last_lap_ms) if last_lap_ms and last_lap_ms > 0 else round(span * 1000)
+        official_ok = buf.timed_by_source and last_lap_ms and last_lap_ms > 0
+        lap_time_ms = int(last_lap_ms) if official_ok else round(span * 1000)
         official = lap_time_ms / 1000
         if span > 0 and abs(span - official) < 0.02 * official:
             ch["time"] = ch["time"] * (official / span)

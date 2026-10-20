@@ -168,3 +168,43 @@ def test_partially_missing_optional_channel_is_nan():
         frames[i] = (dataclasses.replace(f, throttle=None), t)
     (lap,) = _record_frames(frames)
     assert int(np.isnan(lap.channels["throttle"]).sum()) == 3
+
+
+def _return_to_pits_frames(wait_on_track=10.0, box_wait=30.0, hz=60, L=1000.0, lap_s=60.0, box=0.03):
+    """Like the real AC capture: the car appears on track at 0.94, is sent to the pit box (a jump,
+    lap count unchanged, lap timer still running), waits there, then drives out and laps once."""
+    from lapbench.sources.base import Frame, SessionKey
+
+    session = SessionKey("test", "t", "", "c")
+    r = L / (2 * np.pi)
+    t = 0.0
+
+    def frame(s, completed, last, pit, speed):
+        ang = 2 * np.pi * (s % 1.0)
+        return Frame(live=True, session=session, completed_laps=completed, last_lap_ms=last, in_pit_lane=pit,
+                     off_track=False, norm_pos=s % 1.0, track_length=L, speed=speed, x=r * np.cos(ang), y=0.0,
+                     z=r * np.sin(ang))
+
+    for _ in range(int(wait_on_track * hz)):
+        t += 1 / hz
+        yield frame(0.94, 0, None, False, 0.0), t
+    for _ in range(int(box_wait * hz)):
+        t += 1 / hz
+        yield frame(box, 0, None, True, 0.0), t
+    s, step = box, 1 / (lap_s * hz)
+    official = None
+    while s < 1.3:
+        t += 1 / hz
+        s += step
+        if s >= 1.0 and official is None:
+            official = round(t * 1000)              # AC times the lap from the session start
+        yield frame(s, int(s), official if s > 1.005 else None, s < box + 0.05, L / lap_s * 3.6), t
+
+
+def test_return_to_pits_restarts_the_lap_as_an_out_lap():
+    (lap,) = _record_frames(_return_to_pits_frames())
+    m = lap.meta
+    assert m.lap_number == 1 and m.out_lap and m.valid
+    # the lap starts in the pit box, so its time is what the data covers, not AC's timer since session start
+    assert abs(m.lap_time_ms / 1000 - lap.channels["time"][-1]) < 0.05
+    assert abs(lap.channels["time"][-1] - (30.0 + 0.97 * 60.0)) < 0.2
