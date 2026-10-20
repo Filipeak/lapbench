@@ -115,7 +115,19 @@ def cmd_probe(args) -> int:
     return 0
 
 
-COMMANDS = {"record": cmd_record, "probe": cmd_probe}
+def cmd_demo(args) -> int:
+    from .sources.demo import generate_demo_laps
+
+    settings = _settings(args)
+    laps = generate_demo_laps(LapStore(settings.data_dir), settings, laps=args.laps, track=args.track,
+                              layout=args.layout, seed=args.seed)
+    for lap in laps:
+        print(describe_lap(lap), flush=True)
+    print(f"{len(laps)} demo laps saved to {settings.data_dir}", flush=True)
+    return 0
+
+
+COMMANDS = {"record": cmd_record, "probe": cmd_probe, "demo": cmd_demo}
 
 
 def main(argv=None) -> int:

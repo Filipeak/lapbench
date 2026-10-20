@@ -52,3 +52,17 @@ def tag_laps(metas) -> dict[str, list[str]]:
         if m.in_lap:
             tags[m.id].append("in lap")
     return tags
+
+
+def loop_normals(center: np.ndarray) -> np.ndarray:
+    """Unit normals (n, 2) of a closed x-z loop; `center + normal * w` lies on the right of travel."""
+    tangent = np.roll(center, -1, axis=0) - np.roll(center, 1, axis=0)
+    tangent = tangent / np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
+    return np.column_stack([-tangent[:, 1], tangent[:, 0]])
+
+
+def track_edges(center: np.ndarray, side_left, side_right) -> tuple[np.ndarray, np.ndarray]:
+    """(left, right) edges of a closed loop with per-point widths to each side."""
+    normal = loop_normals(center)
+    return (center - normal * np.asarray(side_left, dtype=float)[:, None],
+            center + normal * np.asarray(side_right, dtype=float)[:, None])

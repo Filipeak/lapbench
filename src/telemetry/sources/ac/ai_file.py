@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ...analysis import track_edges
 from ...config import Settings
 from ..base import TrackGeometry
 from . import install
@@ -51,13 +52,7 @@ def ai_edges(ai: AiLine) -> tuple[np.ndarray, np.ndarray] | None:
     """(left, right) edges as (n, 2) x, z arrays; None when the file has no usable widths."""
     if np.all(ai.side_left <= 0.01) and np.all(ai.side_right <= 0.01):
         return None
-    xz = ai.points[:, [0, 2]]
-    tangent = np.roll(xz, -1, axis=0) - np.roll(xz, 1, axis=0)     # closed loop
-    tangent /= np.maximum(np.linalg.norm(tangent, axis=1, keepdims=True), 1e-9)
-    normal = np.column_stack([-tangent[:, 1], tangent[:, 0]])
-    right = xz + normal * ai.side_right[:, None]
-    left = xz - normal * ai.side_left[:, None]
-    return left, right
+    return track_edges(ai.points[:, [0, 2]], ai.side_left, ai.side_right)
 
 
 class ACGeometryProvider:
