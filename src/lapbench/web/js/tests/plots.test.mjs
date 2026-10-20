@@ -69,3 +69,7 @@ test('time axis labels show tenths when ticks are closer than a second', () => {
   assert.deepEqual(axisLabels([12, 12.5, 13], 0.5, 'time'), ['0:12.0', '0:12.5', '0:13.0']);
   assert.deepEqual(axisLabels([0, 2.5, 5], 2.5, 'time'), ['0:00.0', '0:02.5', '0:05.0']);
 });
+test('time labels never show 60 seconds when a tick value carries float noise', () => {
+  assert.deepEqual(axisLabels([119.99999], 10, 'time'), ['2:00']);
+  assert.deepEqual(axisLabels([59.99999], 0.5, 'time'), ['1:00.0']);
+});

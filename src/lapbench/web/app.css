@@ -29,7 +29,8 @@ body { font: 13px/1.4 Geist, system-ui, sans-serif; }
 .btn { border: 1px solid var(--border); background: var(--panel-2); }
 .btn:hover, .seg button:hover { color: var(--text); }
 
-.grid3 { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.3fr) minmax(0, .75fr); gap: 12px; margin-bottom: 12px; }
+/* the lap list and readout never shrink below their content (tags, 4 lap columns); the map gives up the room */
+.grid3 { display: grid; grid-template-columns: minmax(min-content, .85fr) minmax(0, 1.3fr) minmax(min-content, .75fr); gap: 12px; margin-bottom: 12px; }
 @media (max-width: 1000px) { .grid3 { grid-template-columns: 1fr; } }
 .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px; min-width: 0; }
 .panel-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }

@@ -59,7 +59,7 @@ export function axisLabels(vals, incr, mode) {
   }
   const d = decimalsFor(incr);
   return vals.map(v => {
-    const m = Math.floor(v / 60), s = v - m * 60;
+    const r = Number(v.toFixed(d)), m = Math.floor(r / 60), s = r - m * 60;    // round first: 119.99999 -> 2:00
     return `${m}:${s.toFixed(d).padStart(d ? 3 + d : 2, '0')}`;
   });
 }
