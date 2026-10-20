@@ -78,14 +78,14 @@ def test_save_leaves_no_temp_files(tmp_path):
 
 def test_load_settings_defaults_and_overrides(tmp_path):
     s = load_settings(tmp_path / "missing.toml", port=9000, host=None)
-    assert s.port == 9000 and s.host == "127.0.0.1" and s.sample_hz == 60.0
+    assert s.port == 9000 and s.host == "127.0.0.1" and s.source is None
 
 
 def test_load_settings_reads_toml(tmp_path):
     cfg = tmp_path / "lapbench.toml"
-    cfg.write_text('data_dir = "laps_here"\nsample_hz = 50\n\n[ac]\nroot = "D:/AC"\n', encoding="utf-8")
+    cfg.write_text('data_dir = "laps_here"\nport = 9100\n\n[ac]\nroot = "D:/AC"\nsample_hz = 50\n', encoding="utf-8")
     s = load_settings(cfg)
-    assert s.data_dir.name == "laps_here" and s.plugin("ac") == {"root": "D:/AC"} and s.sample_hz == 50
+    assert s.data_dir.name == "laps_here" and s.port == 9100 and s.plugin("ac") == {"root": "D:/AC", "sample_hz": 50}
 
 
 def test_new_session_id_never_reuses_existing(tmp_path):

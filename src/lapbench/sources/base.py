@@ -63,6 +63,7 @@ class TrackGeometry:
 
 class LiveSource(Protocol):
     name: str
+    sample_hz: float        # how often the recorder should poll this source (samples per second)
 
     def poll(self) -> Frame | None: ...
 

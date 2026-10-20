@@ -69,14 +69,15 @@ def _settings(args) -> Settings:
                          port=getattr(args, "port", None))
 
 
-def _make_recorder(store: LapStore, settings: Settings):
+def _make_recorder(store: LapStore, source):
+    """A recorder for `source`, sampling at the rate the source declares."""
     from .recorder import LapRecorder
 
     def on_lap(lap: Lap) -> None:
         store.save(lap)
         print(describe_lap(lap), flush=True)
 
-    return LapRecorder(on_lap, sample_hz=settings.sample_hz, new_session_id=store.new_session_id)
+    return LapRecorder(on_lap, sample_hz=source.sample_hz, new_session_id=store.new_session_id)
 
 
 def _live_source(args, settings: Settings):
@@ -103,11 +104,11 @@ def cmd_record(args) -> int:
     name, source = _live_source(args, settings)
     if source is None:
         return 2
-    recorder = _make_recorder(LapStore(settings.data_dir), settings)
+    recorder = _make_recorder(LapStore(settings.data_dir), source)
     stop = threading.Event()
     print(f"recording from {name} into {settings.data_dir} - drive! (Ctrl+C to stop)", flush=True)
     try:
-        run_recorder(source, recorder, settings.sample_hz, stop)
+        run_recorder(source, recorder, source.sample_hz, stop)
     except KeyboardInterrupt:
         stop.set()
         recorder.flush()
@@ -163,9 +164,9 @@ def cmd_run(args) -> int:
     name, source = _live_source(args, settings)
     if source is None:
         return 2
-    recorder = _make_recorder(store, settings)
+    recorder = _make_recorder(store, source)
     stop = threading.Event()
-    thread = threading.Thread(target=run_recorder, args=(source, recorder, settings.sample_hz, stop),
+    thread = threading.Thread(target=run_recorder, args=(source, recorder, source.sample_hz, stop),
                               name="recorder", daemon=True)
     thread.start()
     print(f"recording from {name} into {settings.data_dir}", flush=True)

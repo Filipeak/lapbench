@@ -14,6 +14,7 @@ from typing import Iterator
 
 from ...config import Settings
 from ...recorder import LapRecorder
+from .live import ac_sample_hz
 from .mapping import frame_from_pages
 from .shm import SharedMemoryReader
 
@@ -84,7 +85,7 @@ def run_command(args, settings: Settings) -> int:
     print(f"capturing Assetto Corsa shared memory to {args.out} (Ctrl+C to stop)", flush=True)
     count = 0
     try:
-        count = capture(reader, args.out, args.seconds, hz=settings.sample_hz, stop=stop)
+        count = capture(reader, args.out, args.seconds, hz=ac_sample_hz(settings), stop=stop)
     except KeyboardInterrupt:
         stop.set()
     finally:

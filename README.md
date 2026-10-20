@@ -34,10 +34,14 @@ Optional `lapbench.toml` in the folder you run from (see `lapbench.toml.example`
 |---|---|---|
 | `data_dir` | `data` | where laps are stored (one compressed file per lap) |
 | `source` | — | live source for `run` / `record` (e.g. `"ac"`) |
-| `sample_hz` | `60` | recording rate |
 | `host`, `port` | `127.0.0.1`, `8765` | where the app listens |
 
-Each plugin can have its own `[name]` section, e.g. `[ac]` with `root = "D:/…/assettocorsa"` (the AC install folder; auto-detected from Steam when left out).
+Each plugin can have its own `[name]` section. For Assetto Corsa, `[ac]`:
+
+| key | default | meaning |
+|---|---|---|
+| `root` | auto-detected from Steam | AC install folder (track edges and names) |
+| `sample_hz` | `60` | recording rate for AC (it publishes ~333 Hz; 60–120 is plenty) |
 
 ## Tests
 

@@ -7,9 +7,6 @@ data_dir = "data"
 source = "ac"
 
 
-# How many samples per second the recorder takes.
-sample_hz = 60
-
 # Where the web app listens.
 host = "127.0.0.1"
 port = 8765
@@ -19,3 +16,5 @@ port = 8765
 [ac]
 # Assetto Corsa install folder (track edges and names). Leave out to auto-detect it from Steam.
 # root = "D:/Programs/Steam/steamapps/common/assettocorsa"
+# Recording rate in samples per second (AC publishes ~333 Hz; 60-120 is plenty).
+sample_hz = 60

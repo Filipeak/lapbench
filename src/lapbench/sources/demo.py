@@ -19,6 +19,7 @@ from . import geometry_providers, load_plugins, register_geometry, register_live
 from .base import Frame, SessionKey, TrackGeometry
 
 A_LAT, A_ACC, A_BRK, V_TOP = 12.0, 5.0, 12.0, 70.0     # m/s^2, m/s^2, m/s^2, m/s
+DEFAULT_SAMPLE_HZ = 60.0
 GEAR_TOPS = (0.0, 75.0, 110.0, 145.0, 180.0, 215.0, 260.0)   # km/h at the top of gears 1..6
 STEER_RATIO, WHEELBASE, LOCK_DEG = 14.0, 2.6, 270.0
 
@@ -123,6 +124,7 @@ class DemoLiveSource:
     def __init__(self, geometry: TrackGeometry, laps: int = 5, hz: float = 60.0, seed: int = 0,
                  track: str = "demo_ring", layout: str = ""):
         self.geometry, self.laps, self.hz = geometry, laps, hz
+        self.sample_hz = hz
         self.length = geometry.length
         center = geometry.center
         self._s_pts = _arc_length(center)[:-1]
@@ -211,19 +213,24 @@ class DemoGeometryProvider:
         return None
 
 
+def demo_sample_hz(settings: Settings) -> float:
+    """[demo] sample_hz in lapbench.toml, default 60."""
+    return float(settings.plugin("demo").get("sample_hz", DEFAULT_SAMPLE_HZ))
+
+
 def generate_demo_laps(store: LapStore, settings: Settings, laps: int = 5, track: str = "demo_ring",
                        layout: str = "", seed: int = 0, now: Callable[[], datetime] = datetime.now) -> list[Lap]:
     geometry = DemoGeometryProvider(settings).get(track, layout)
     if geometry is None:
         raise ValueError(f"no track geometry for {track!r} {layout!r}")
-    source = DemoLiveSource(geometry, laps, settings.sample_hz, seed, track, layout)
+    source = DemoLiveSource(geometry, laps, demo_sample_hz(settings), seed, track, layout)
     saved: list[Lap] = []
 
     def on_lap(lap: Lap) -> None:
         store.save(lap)
         saved.append(lap)
 
-    recorder = LapRecorder(on_lap, sample_hz=settings.sample_hz, now=now, new_session_id=store.new_session_id)
+    recorder = LapRecorder(on_lap, sample_hz=source.sample_hz, now=now, new_session_id=store.new_session_id)
     while (frame := source.poll()) is not None:
         recorder.feed(frame, source.t)
     recorder.flush()
@@ -231,5 +238,5 @@ def generate_demo_laps(store: LapStore, settings: Settings, laps: int = 5, track
 
 
 register_source_info("demo", "Demo")
-register_live_source("demo")(lambda settings: DemoLiveSource(demo_ring_geometry(), hz=settings.sample_hz))
+register_live_source("demo")(lambda settings: DemoLiveSource(demo_ring_geometry(), hz=demo_sample_hz(settings)))
 register_geometry("demo")(DemoGeometryProvider)

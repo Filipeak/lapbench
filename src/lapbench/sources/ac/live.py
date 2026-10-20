@@ -12,12 +12,20 @@ from .shm import SharedMemoryReader
 
 log = logging.getLogger(__name__)
 
+DEFAULT_SAMPLE_HZ = 60.0     # AC publishes at its physics rate (~333 Hz); 60 is plenty for lap analysis
+
+
+def ac_sample_hz(settings: Settings) -> float:
+    """Recording rate for AC: [ac] sample_hz in lapbench.toml, default 60."""
+    return float(settings.plugin("ac").get("sample_hz", DEFAULT_SAMPLE_HZ))
+
 
 class ACLiveSource:
     name = "ac"
 
     def __init__(self, settings: Settings, reader=None):
         self.reader = reader or SharedMemoryReader()
+        self.sample_hz = ac_sample_hz(settings)
         self._root = install.configured_root(settings)
         self._root_resolved = self._root is not None
         self._names = lru_cache(maxsize=32)(self._lookup_names)
