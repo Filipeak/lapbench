@@ -7,6 +7,7 @@ storage.DATA_DIR:
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import logging
 import sys
 import threading
@@ -105,7 +106,12 @@ def cmd_import(args) -> int:
     except (OSError, ValueError) as exc:
         print(f"cannot import {args.file}: {exc}", file=sys.stderr)
         return 1
+    session_ids: dict[str, str] = {}    # the store hands out the ids, so an import never overwrites a lap
     for lap in laps:
+        m = lap.meta
+        if m.session_id not in session_ids:
+            session_ids[m.session_id] = store.new_session_id(m.source, m.session_started)
+        lap = Lap(dataclasses.replace(m, session_id=session_ids[m.session_id]), lap.channels)
         store.save(lap)
         print(describe_lap(lap), flush=True)
     return 0

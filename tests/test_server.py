@@ -132,3 +132,15 @@ def test_demo_plugin_command_saves_laps(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("lapbench.storage.DATA_DIR", tmp_path)
     assert main(["demo", "--laps", "1"]) == 0
     assert len(LapStore(tmp_path).list()) == 1 and "1 demo laps saved" in capsys.readouterr().out
+
+
+def test_cli_import_never_overwrites_an_earlier_import(tmp_path, monkeypatch):
+    import os
+
+    a, b = tmp_path / "a.csv", tmp_path / "b.csv"
+    for p in (a, b):
+        p.write_text("time,speed,x,z\n0,50,0,0\n1,50,14,0\n", encoding="utf-8")
+        os.utime(p, (1_790_000_000, 1_790_000_000))            # exported in the same second
+    monkeypatch.setattr("lapbench.storage.DATA_DIR", tmp_path / "d")
+    assert main(["import", str(a)]) == 0 and main(["import", str(b)]) == 0
+    assert len(LapStore(tmp_path / "d").list()) == 2
