@@ -134,3 +134,29 @@ def frame_to_pages(frame, track="t", car="c") -> tuple[bytes, bytes, bytes]:
         gear=frame.gear + 1, rpms=int(frame.rpm), isInPitLane=int(frame.in_pit_lane),
         numberOfTyresOut=4 if frame.off_track else 0, trackSPlineLength=frame.track_length or 0.0,
         track=track, carModel=car)
+
+
+def write_ai_file(path, points, lengths, side_left, side_right, junk=b"\x00" * 37):
+    """Write an AC fast_lane.ai (version 7) with the given points (n,3) and side widths."""
+    import struct
+
+    pts = np.asarray(points, dtype=float)
+    n = len(pts)
+    out = bytearray(struct.pack("<4i", 7, n, 0, 0))
+    for i, (x, y, z) in enumerate(pts):
+        out += struct.pack("<4fi", x, y, z, lengths[i], i)
+    out += struct.pack("<i", n)
+    for i in range(n):
+        extra = [0.0] * 18
+        extra[5], extra[6] = side_left[i], side_right[i]
+        out += struct.pack("<18f", *extra)
+    out += junk
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(bytes(out))
+    return path
+
+
+def circle_ai(path, r=100.0, n=720, left=4.0, right=6.0):
+    ang = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    pts = np.c_[r * np.cos(ang), np.zeros(n), r * np.sin(ang)]
+    return write_ai_file(path, pts, r * ang, np.full(n, left), np.full(n, right))
