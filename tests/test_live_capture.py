@@ -1,8 +1,8 @@
-"""The AC plugin against a real capture (`lapbench ac-probe`): AC 1.16.4, baku_2022, red_bull_rb21_s2, practice.
+"""The AC plugin against real captures (`lapbench ac-probe`): AC 1.16.4, red_bull_rb21_s2, practice. Baku first:
 
 What was driven: the car appears on track, ESC -> return to pits, full steering lock both ways and R / N / 1st in
 the pit box, out lap, a lap with an 8 s pause, a clean lap, several front lock-ups. Trimmed to every 4th record
-(15 Hz) and the driver name blanked. This track never reports tyres off track, so cuts are not covered here.
+(15 Hz) and the driver name blanked. Baku never reports tyres off track; cuts are covered by Silverstone below.
 """
 from pathlib import Path
 
@@ -90,5 +90,51 @@ def test_positions_follow_the_ai_line(frames):
         pytest.skip("baku_2022 is not installed here")
     line = read_ai_line(ai_path).points[:, [0, 2]]
     car = np.array([(f.x, f.z) for f in frames if f.live and f.speed > 20])
+    d = np.sqrt(((car[:, None, :] - line[None, ::4, :]) ** 2).sum(-1)).min(axis=1)
+    assert np.median(d) < 3
+
+
+# --- Silverstone GP (ks_silverstone/gp), same car: track limits --------------------------------------------------
+# Lap 1 begins at the spawn point before the line (not saved), lap 2 has all four wheels off around Village and
+# The Loop for ~1.5 s, lap 3 never has more than two wheels off.
+
+SILVERSTONE = Path(__file__).parent / "fixtures" / "ac_silverstone_rb21.acprobe.gz"
+
+
+@pytest.fixture(scope="module")
+def silverstone_frames():
+    return [f for f in (frame_from_pages(p, g, s) for _, p, g, s in read_capture(SILVERSTONE)) if f is not None]
+
+
+@pytest.fixture(scope="module")
+def silverstone_laps():
+    out = []
+    replay_capture(SILVERSTONE, LapRecorder(out.append, sample_hz=15.0))
+    return out
+
+
+def test_silverstone_lap_times_and_cuts(silverstone_laps):
+    assert [(l.meta.lap_number, l.meta.lap_time_ms, l.meta.valid) for l in silverstone_laps] == [
+        (2, 104_270, False), (3, 93_297, True)]
+
+
+def test_off_track_means_three_or_more_wheels_off():
+    from lapbench.sources.ac.shm import SPageFilePhysics
+
+    by_count: dict[int, set] = {}
+    for _, p, g, s in read_capture(SILVERSTONE):
+        f = frame_from_pages(p, g, s)
+        if f is not None and f.live:
+            by_count.setdefault(SPageFilePhysics.from_buffer_copy(p).numberOfTyresOut, set()).add(f.off_track)
+    assert by_count == {0: {False}, 1: {False}, 2: {False}, 3: {True}, 4: {True}}
+
+
+def test_silverstone_positions_follow_the_ai_line(silverstone_frames):
+    root = install.find_ac_root()
+    ai_path = root and install.track_dir(root, "ks_silverstone", "gp") / "ai" / "fast_lane.ai"
+    if not ai_path or not ai_path.exists():
+        pytest.skip("ks_silverstone is not installed here")
+    line = read_ai_line(ai_path).points[:, [0, 2]]
+    car = np.array([(f.x, f.z) for f in silverstone_frames if f.live and f.speed > 20])
     d = np.sqrt(((car[:, None, :] - line[None, ::4, :]) ** 2).sum(-1)).min(axis=1)
     assert np.median(d) < 3

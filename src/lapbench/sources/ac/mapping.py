@@ -1,6 +1,7 @@
 """AC pages -> canonical Frame. Every assumption about AC's values lives here.
 
-Checked against a real capture (tests/test_live_capture.py: AC 1.16.4, baku_2022, red_bull_rb21_s2):
+Checked against real captures (tests/test_live_capture.py: AC 1.16.4, red_bull_rb21_s2 at baku_2022 and
+ks_silverstone gp):
 - steerAngle is the normalised steering input (-1..1, full lock = +-1)
 - gear is offset by one (0 = R, 1 = N, 2 = 1st); AC reports N for one sample during each shift
 - wheel linear speed = |wheelAngularSpeed| (rad/s) * tyreRadius (m), wheel order FL, FR, RL, RR
@@ -8,9 +9,8 @@ Checked against a real capture (tests/test_live_capture.py: AC 1.16.4, baku_2022
 - carCoordinates x/z are in the same frame as the track's ai/fast_lane.ai
 - gas includes the car's automatic throttle blips on downshifts
 - isInPitLane can stay 0 on mod tracks; isInPit (in the pit box) still works
-
-Not yet seen in a capture (that track never reports tyres off):
-- a lap counts as cut once CUT_TYRES_OUT or more wheels are off track (AC's "two wheels on track")
+- a lap counts as cut once CUT_TYRES_OUT or more wheels are off track (AC's "two wheels on track"); AC counts
+  only surfaces the track marks invalid, so tarmac run-off is never "off" (baku_2022 never reports any)
 """
 from __future__ import annotations
 
