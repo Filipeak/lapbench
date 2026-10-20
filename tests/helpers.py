@@ -21,3 +21,84 @@ def make_channels(n: int) -> dict[str, np.ndarray]:
     ch = {name: np.linspace(0, 1, n) for name in CHANNELS}
     ch["gear"] = np.full(n, 3, dtype=np.int64)
     return ch
+
+
+def synthetic_frames(start_pos=0.98, laps=1.3, hz=60, L=1000.0, lap_s=60.0, pit=None, off_track_at=None,
+                     pause=None, gone=None, teleport_at=None, restart_at=None, last_lap_delay=0.3,
+                     track_length="L", skew=0, session=None):
+    """Yield (frame, t) for a car lapping a circle of circumference L at constant speed.
+
+    Positions are in "lap units" (absolute distance / L): start_pos=0.98 starts just before the line.
+    pit=(a, b): in the pit lane between those lap units. pause/gone=(at, seconds). skew: completed_laps
+    changes `skew` samples after (positive) or before (negative) norm_pos wraps.
+    """
+    from telemetry.sources.base import Frame, SessionKey
+
+    session = session or SessionKey("test", "t", "", "c")
+    v = L / lap_s                      # m/s
+    step = v / hz / L                  # lap units per sample
+    r = L / (2 * np.pi)
+    tl = L if track_length == "L" else track_length
+    s, driven, t, drive_t = start_pos, 0.0, 0.0, 0.0
+    prev_completed = int(np.floor(s - skew * step))
+    last_inc_drive_t, last_lap_ms, pending = 0.0, None, None
+    done = set()
+
+    def once(name, at):
+        if at is not None and name not in done and s >= at:
+            done.add(name)
+            return True
+        return False
+
+    while driven < laps:
+        if pause and once("pause", pause[0]):
+            for _ in range(int(pause[1] * hz)):
+                t += 1 / hz
+                yield _frame(Frame, session, False, s, prev_completed, last_lap_ms, r, v, tl, pit), t
+        if gone and once("gone", gone[0]):
+            for _ in range(int(gone[1] * hz)):
+                t += 1 / hz
+                yield None, t
+        if restart_at is not None and once("restart", restart_at):
+            s = start_pos
+            prev_completed = int(np.floor(s - skew * step))
+            last_lap_ms, pending, last_inc_drive_t = None, None, drive_t
+        t += 1 / hz
+        drive_t += 1 / hz
+        s += step
+        driven += step
+        completed = int(np.floor(s - skew * step))
+        if completed > prev_completed:
+            pending = (drive_t + last_lap_delay, round((drive_t - last_inc_drive_t) * 1000))
+            last_inc_drive_t = drive_t
+        prev_completed = completed
+        if pending and drive_t >= pending[0]:
+            last_lap_ms, pending = pending[1], None
+        f = _frame(Frame, session, True, s, completed, last_lap_ms, r, v, tl, pit,
+                   off_track=once("off", off_track_at), teleport=once("tele", teleport_at))
+        yield f, t
+
+
+def _frame(Frame, session, live, s, completed, last_lap_ms, r, v, tl, pit, off_track=False, teleport=False):
+    ang = 2 * np.pi * (s % 1.0)
+    return Frame(
+        live=live, session=session, completed_laps=completed, last_lap_ms=last_lap_ms,
+        in_pit_lane=bool(pit and pit[0] <= s < pit[1]), off_track=off_track, norm_pos=s % 1.0,
+        track_length=tl, speed=v * 3.6, throttle=1.0, brake=0.0, steer=0.1, gear=3, rpm=6000.0,
+        x=r * np.cos(ang) + (200.0 if teleport else 0.0), y=0.0, z=r * np.sin(ang),
+    )
+
+
+def record(**scenario):
+    """Feed a synthetic scenario through a LapRecorder; return the saved laps."""
+    from datetime import timedelta
+
+    from telemetry.recorder import LapRecorder
+
+    clock = iter(datetime(2026, 10, 20, 14, 0, 0) + timedelta(minutes=i) for i in range(10_000))
+    laps = []
+    rec = LapRecorder(laps.append, now=lambda: next(clock))
+    for frame, t in synthetic_frames(**scenario):
+        rec.feed(frame, t)
+    rec.flush()
+    return laps
