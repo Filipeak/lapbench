@@ -7,7 +7,8 @@ from pathlib import Path
 from lapbench.__main__ import build_parser
 
 CORE = Path(__file__).parents[1] / "src" / "lapbench"
-SOURCE_SPECIFIC = re.compile(r"sources\.ac|ac_root|Assetto|acpmf|shared memory", re.IGNORECASE)
+# any plugin module (sources.<name>, except the shared contracts in sources.base) or AC detail
+SOURCE_SPECIFIC = re.compile(r"sources\.(?!base\b)\w+|ac_root|Assetto|acpmf|shared memory", re.IGNORECASE)
 
 
 def test_core_has_no_source_specifics():
@@ -28,3 +29,10 @@ def test_core_imports_no_plugin():
 def test_ac_probe_is_a_plugin_command():
     a = build_parser().parse_args(["ac-probe", "--out", "x.gz", "--seconds", "2"])
     assert (a.command, a.out, a.seconds) == ("ac-probe", Path("x.gz"), 2.0)
+
+
+def test_demo_command_comes_from_the_demo_plugin():
+    from lapbench.sources import load_plugins, plugin_commands
+
+    load_plugins()
+    assert {"demo", "ac-probe"} <= {c.name for c in plugin_commands()}

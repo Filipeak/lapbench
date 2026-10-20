@@ -19,6 +19,17 @@ FORMAT_VERSION = 2
 _DATETIME_FIELDS = ("session_started", "recorded_at")
 
 
+def fmt_lap_time(ms: int) -> str:
+    minutes, rest = divmod(ms, 60_000)
+    return f"{minutes}:{rest / 1000:06.3f}"
+
+
+def describe_lap(lap: Lap) -> str:
+    m = lap.meta
+    flags = ["valid" if m.valid else "cut"] + (["out lap"] if m.out_lap else []) + (["in lap"] if m.in_lap else [])
+    return f"saved lap {m.lap_number:<3} {fmt_lap_time(m.lap_time_ms)}  {', '.join(flags)}"
+
+
 def make_session_id(source: str, started: datetime) -> str:
     return f"{source}-{started:%Y%m%d-%H%M%S}"
 

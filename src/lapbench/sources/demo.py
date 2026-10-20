@@ -11,10 +11,12 @@ from typing import Callable
 import numpy as np
 
 from ..analysis import loop_normals, track_edges
-from ..model import Lap
+from ..model import Lap, describe_lap
 from ..recorder import LapRecorder
+from .. import storage
 from ..storage import LapStore
-from . import geometry_providers, load_plugins, register_geometry, register_live_source, register_source_info
+from . import (geometry_providers, load_plugins, register_command, register_geometry, register_live_source,
+               register_source_info)
 from .base import Frame, SessionKey, TrackGeometry
 
 A_LAT, A_ACC, A_BRK, V_TOP = 12.0, 5.0, 12.0, 70.0     # m/s^2, m/s^2, m/s^2, m/s
@@ -229,6 +231,23 @@ def generate_demo_laps(store: LapStore, laps: int = 5, track: str = "demo_ring",
     return saved
 
 
+def configure_command(parser) -> None:
+    parser.add_argument("--laps", type=int, default=5)
+    parser.add_argument("--track", default="demo_ring", help="demo_ring, or any track another source has geometry for")
+    parser.add_argument("--layout", default="")
+    parser.add_argument("--seed", type=int, default=0)
+
+
+def run_command(args) -> int:
+    laps = generate_demo_laps(LapStore(storage.DATA_DIR), laps=args.laps, track=args.track, layout=args.layout,
+                              seed=args.seed)
+    for lap in laps:
+        print(describe_lap(lap), flush=True)
+    print(f"{len(laps)} demo laps saved to {storage.DATA_DIR}", flush=True)
+    return 0
+
+
+register_command("demo", "generate synthetic demo laps (source \"Demo\")", configure_command, run_command)
 register_source_info("demo", "Demo")
 register_live_source("demo")(lambda: DemoLiveSource(demo_ring_geometry()))
 register_geometry("demo")(DemoGeometryProvider)

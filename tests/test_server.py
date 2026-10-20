@@ -106,7 +106,7 @@ def test_cli_import_saves_lap(tmp_path, monkeypatch):
     csv = tmp_path / "lap.csv"
     csv.write_text("time,speed,throttle,brake,steer,gear,rpm,x,y,z\n0,50,1,0,0,2,4000,0,0,0\n"
                    "1,50,1,0,0,2,4000,14,0,0\n", encoding="utf-8")
-    monkeypatch.setattr("lapbench.__main__.DATA_DIR", tmp_path / "d")
+    monkeypatch.setattr("lapbench.storage.DATA_DIR", tmp_path / "d")
     assert main(["import", str(csv), "--track", "spa"]) == 0
     (m,) = LapStore(tmp_path / "d").list()
     assert (m.source, m.track) == ("csv", "spa")
@@ -126,3 +126,9 @@ def test_lap_data_only_present_channels(tmp_path):
     store.save(lap)
     c = create_app(store).test_client()
     assert set(strict(c.get(f"/api/laps/{lap.meta.id}/data"))["channels"]) == set(REQUIRED_CHANNELS)
+
+
+def test_demo_plugin_command_saves_laps(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr("lapbench.storage.DATA_DIR", tmp_path)
+    assert main(["demo", "--laps", "1"]) == 0
+    assert len(LapStore(tmp_path).list()) == 1 and "1 demo laps saved" in capsys.readouterr().out

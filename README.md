@@ -31,7 +31,7 @@ Either can run without the other, start in any order, and be restarted at any ti
 Other commands:
 
 ```
-.venv\Scripts\lapbench demo --laps 4 --track ks_brands_hatch --layout gp   # sample laps (source "Demo")
+.venv\Scripts\lapbench demo --laps 4 --track ks_brands_hatch --layout gp   # sample laps (demo plugin command)
 .venv\Scripts\lapbench import lap.csv --track spa                         # import a CSV lap
 .venv\Scripts\lapbench ac-probe --out captures\first.acprobe.gz           # raw AC capture (AC plugin command)
 ```
@@ -44,7 +44,7 @@ There is no config file. The few values are constants in the code:
 
 | what | where | value |
 |---|---|---|
-| laps folder | `DATA_DIR` in `src/lapbench/__main__.py` | `<project>\data` |
+| laps folder | `DATA_DIR` in `src/lapbench/storage.py` | `<project>\data` |
 | web address | `HOST`, `PORT` in `src/lapbench/__main__.py` | `127.0.0.1:8765` |
 | AC recording rate | `SAMPLE_HZ` in `src/lapbench/sources/ac/live.py` | 60 samples/s (AC publishes ~333 Hz) |
 | AC install folder | `AC_ROOT` in `src/lapbench/sources/ac/install.py` | `None` = auto-detect from Steam |

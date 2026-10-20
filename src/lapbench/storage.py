@@ -13,6 +13,10 @@ from .model import FORMAT_VERSION, Lap, LapMeta, make_session_id
 
 log = logging.getLogger(__name__)
 
+# Hardcoded on purpose (no config file): the project's own data folder, so `record`, `serve` and
+# plugin commands always meet in the same place whichever terminal or folder they start from.
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+
 
 class LapStore:
     def __init__(self, root: Path):

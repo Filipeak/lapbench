@@ -1,6 +1,7 @@
 """Command line: lapbench <command> (or python -m lapbench <command>).
 
-Recording and analysis are separate processes that share nothing but the lap files in DATA_DIR:
+Recording and analysis are separate processes that share nothing but the lap files in
+storage.DATA_DIR:
 `lapbench record ac` writes a file per finished lap, `lapbench serve` reads whatever files exist.
 """
 from __future__ import annotations
@@ -11,24 +12,11 @@ import sys
 import threading
 from pathlib import Path
 
-from .model import Lap
+from . import storage
+from .model import Lap, describe_lap
 from .storage import LapStore
 
-# Hardcoded on purpose (no config file). The project's own data folder, so `record` and `serve`
-# always meet in the same place whichever terminal or folder they are started from.
-DATA_DIR = Path(__file__).resolve().parents[2] / "data"
-HOST, PORT = "127.0.0.1", 8765
-
-
-def fmt_lap_time(ms: int) -> str:
-    minutes, rest = divmod(ms, 60_000)
-    return f"{minutes}:{rest / 1000:06.3f}"
-
-
-def describe_lap(lap: Lap) -> str:
-    m = lap.meta
-    flags = ["valid" if m.valid else "cut"] + (["out lap"] if m.out_lap else []) + (["in lap"] if m.in_lap else [])
-    return f"saved lap {m.lap_number:<3} {fmt_lap_time(m.lap_time_ms)}  {', '.join(flags)}"
+HOST, PORT = "127.0.0.1", 8765      # hardcoded on purpose (no config file)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -42,12 +30,6 @@ def build_parser() -> argparse.ArgumentParser:
     rec.add_argument("source", help=f"live source plugin ({', '.join(live_source_names())})")
 
     sub.add_parser("serve", help="serve the web app; it picks up new lap files as they appear")
-
-    demo = sub.add_parser("demo", help="generate synthetic demo laps")
-    demo.add_argument("--laps", type=int, default=5)
-    demo.add_argument("--track", default="demo_ring")
-    demo.add_argument("--layout", default="")
-    demo.add_argument("--seed", type=int, default=0)
 
     imp = sub.add_parser("import", help="import laps from a file")
     imp.add_argument("file", type=Path)
@@ -83,9 +65,9 @@ def cmd_record(args) -> int:
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 2
-    recorder = _make_recorder(LapStore(DATA_DIR), source)
+    recorder = _make_recorder(LapStore(storage.DATA_DIR), source)
     stop = threading.Event()
-    print(f"recording from {args.source} into {DATA_DIR} - drive! (Ctrl+C to stop)", flush=True)
+    print(f"recording from {args.source} into {storage.DATA_DIR} - drive! (Ctrl+C to stop)", flush=True)
     try:
         run_recorder(source, recorder, source.sample_hz, stop)
     except KeyboardInterrupt:
@@ -102,8 +84,8 @@ def cmd_serve(args) -> int:
     from .server import create_app
 
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
-    server = make_server(HOST, PORT, create_app(LapStore(DATA_DIR)), threaded=True)
-    print(f"lapbench is running at http://{HOST}:{PORT}/  (laps from {DATA_DIR}; Ctrl+C to stop)", flush=True)
+    server = make_server(HOST, PORT, create_app(LapStore(storage.DATA_DIR)), threaded=True)
+    print(f"lapbench is running at http://{HOST}:{PORT}/  (laps from {storage.DATA_DIR}; Ctrl+C to stop)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -113,20 +95,10 @@ def cmd_serve(args) -> int:
     return 0
 
 
-def cmd_demo(args) -> int:
-    from .sources.demo import generate_demo_laps
-
-    laps = generate_demo_laps(LapStore(DATA_DIR), laps=args.laps, track=args.track, layout=args.layout, seed=args.seed)
-    for lap in laps:
-        print(describe_lap(lap), flush=True)
-    print(f"{len(laps)} demo laps saved to {DATA_DIR}", flush=True)
-    return 0
-
-
 def cmd_import(args) -> int:
     from .sources import importer_for
 
-    store = LapStore(DATA_DIR)
+    store = LapStore(storage.DATA_DIR)
     try:
         importer = importer_for(args.file)
         laps = importer.load(args.file, source=args.source, track=args.track, layout=args.layout, car=args.car)
@@ -139,7 +111,7 @@ def cmd_import(args) -> int:
     return 0
 
 
-COMMANDS = {"record": cmd_record, "recorder": cmd_record, "serve": cmd_serve, "demo": cmd_demo, "import": cmd_import}
+COMMANDS = {"record": cmd_record, "recorder": cmd_record, "serve": cmd_serve, "import": cmd_import}
 
 
 def main(argv=None) -> int:

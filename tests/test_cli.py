@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 
 from helpers import make_channels, make_meta
-from lapbench.__main__ import DATA_DIR, build_parser, main
+from lapbench.__main__ import build_parser, main
 from lapbench.model import Lap
 from lapbench.server import create_app
-from lapbench.storage import LapStore
+from lapbench.storage import DATA_DIR, LapStore
 
 
 def test_record_takes_the_source_as_argument():
