@@ -6,7 +6,7 @@ const laps = [
   { id: 'new-2', session_id: 'new', lap_time_ms: 61000, valid: true, tags: ['session best'] },
   { id: 'new-3', session_id: 'new', lap_time_ms: 62000, valid: true, tags: [] },
   { id: 'old-2', session_id: 'old', lap_time_ms: 60000, valid: true, tags: ['best'] },
-  { id: 'old-3', session_id: 'old', lap_time_ms: 59000, valid: false, tags: ['cut'] },
+  { id: 'old-3', session_id: 'old', lap_time_ms: 59000, valid: false, tags: ['track limits'] },
 ];
 test('default ticks: personal best plus newest session best', () =>
   assert.deepEqual(defaultTicks(laps), ['old-2', 'new-2']));

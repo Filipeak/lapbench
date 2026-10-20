@@ -48,7 +48,7 @@ def test_tag_laps():
     in_lap = _m(b, 4, 59_000, in_lap=True)
     tags = tag_laps([out_lap, pb, cut, newest_best, other, in_lap])
     assert tags[pb.id] == ["best"]
-    assert tags[cut.id] == ["cut"]
+    assert tags[cut.id] == ["track limits"]
     assert tags[newest_best.id] == ["session best"]
     assert tags[other.id] == []
     assert tags[out_lap.id] == ["out lap"] and tags[in_lap.id] == ["in lap"]

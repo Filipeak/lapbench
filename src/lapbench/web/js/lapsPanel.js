@@ -3,7 +3,7 @@
 import { escapeHtml, fmtDelta, fmtLapTime, fmtSessionHeader } from './util.js';
 
 export const MAX_TICKED = 4;
-const TAG_CLASS = { best: 'best', 'session best': 'sbest', cut: 'bad' };
+const TAG_CLASS = { best: 'best', 'session best': 'sbest', 'track limits': 'bad' };
 
 /** Personal best plus the newest session's best; falls back to the newest lap. */
 export function defaultTicks(laps) {

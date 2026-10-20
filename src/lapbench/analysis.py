@@ -33,7 +33,7 @@ def compute_delta(dist, time, ref_dist, ref_time) -> np.ndarray:
 
 
 def tag_laps(metas) -> dict[str, list[str]]:
-    """'best' (personal best), 'session best' (newest session, if not the PB), 'cut', 'out lap', 'in lap'."""
+    """'best' (personal best), 'session best' (newest session, if not the PB), 'track limits', 'out lap', 'in lap'."""
     tags: dict[str, list[str]] = {m.id: [] for m in metas}
     eligible = [m for m in metas if m.valid and not m.out_lap and not m.in_lap]
     best = min(eligible, key=lambda m: m.lap_time_ms, default=None)
@@ -46,7 +46,7 @@ def tag_laps(metas) -> dict[str, list[str]]:
             tags[session_best.id].append("session best")
     for m in metas:
         if not m.valid:
-            tags[m.id].append("cut")
+            tags[m.id].append("track limits")
         if m.out_lap:
             tags[m.id].append("out lap")
         if m.in_lap:

@@ -27,7 +27,7 @@ def fmt_lap_time(ms: int) -> str:
 
 def describe_lap(lap: Lap) -> str:
     m = lap.meta
-    flags = ["valid" if m.valid else "cut"] + (["out lap"] if m.out_lap else []) + (["in lap"] if m.in_lap else [])
+    flags = ["valid" if m.valid else "track limits"] + (["out lap"] if m.out_lap else []) + (["in lap"] if m.in_lap else [])
     return f"saved lap {m.lap_number:<3} {fmt_lap_time(m.lap_time_ms)}  {', '.join(flags)}"
 
 
