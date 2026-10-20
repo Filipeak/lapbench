@@ -13,7 +13,7 @@ body { font: 13px/1.4 Geist, system-ui, sans-serif; }
 [hidden] { display: none !important; }
 .mono, .ro .v, td.num { font-family: "Geist Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 
-.app { padding: 14px; max-width: 1800px; margin: 0 auto; }
+.app { padding: 14px; }       /* full window width: wide screens get wider plots and map */
 .top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .brand { font-weight: 600; font-size: 14px; letter-spacing: -.01em; margin-right: 6px; }
 .spacer { flex: 1; }
@@ -61,7 +61,7 @@ body { font: 13px/1.4 Geist, system-ui, sans-serif; }
 .tag.ref { color: var(--text); border-color: var(--muted); }
 
 /* map */
-.map-wrap { position: relative; height: 300px; border-radius: 8px; background: var(--map-bg); overflow: hidden; cursor: grab; }
+.map-wrap { position: relative; height: clamp(300px, 30vh, 640px); border-radius: 8px; background: var(--map-bg); overflow: hidden; cursor: grab; }
 .map-wrap.dragging { cursor: grabbing; }
 .map-wrap svg { width: 100%; height: 100%; display: block; }
 .map-ctl { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 4px; }
