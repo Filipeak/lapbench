@@ -6,8 +6,6 @@ data_dir = "data"
 # Live source used by `lapbench run` / `lapbench record` (a plugin in src/lapbench/sources/).
 source = "ac"
 
-# Assetto Corsa install folder. Leave out to auto-detect it from Steam.
-# ac_root = "D:/Programs/Steam/steamapps/common/assettocorsa"
 
 # How many samples per second the recorder takes.
 sample_hz = 60
@@ -15,3 +13,9 @@ sample_hz = 60
 # Where the web app listens.
 host = "127.0.0.1"
 port = 8765
+
+# ---- plugin sections: each [name] table belongs to that plugin ----
+
+[ac]
+# Assetto Corsa install folder (track edges and names). Leave out to auto-detect it from Steam.
+# root = "D:/Programs/Steam/steamapps/common/assettocorsa"

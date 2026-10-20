@@ -18,8 +18,8 @@ class ACLiveSource:
 
     def __init__(self, settings: Settings, reader=None):
         self.reader = reader or SharedMemoryReader()
-        self._root = settings.ac_root
-        self._root_resolved = settings.ac_root is not None
+        self._root = install.configured_root(settings)
+        self._root_resolved = self._root is not None
         self._names = lru_cache(maxsize=32)(self._lookup_names)
 
     def _lookup_names(self, track: str, layout: str, car: str) -> tuple[str | None, str | None]:

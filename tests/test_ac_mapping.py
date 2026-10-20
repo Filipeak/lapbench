@@ -113,7 +113,7 @@ def test_live_source_polls_reader_with_names(tmp_path):
     ui.mkdir(parents=True)
     (ui / "ui_car.json").write_text('{"name": "Car C"}', encoding="utf-8")
     reader = FakeReader(ac_pages(status=2, track="t", carModel="c"))
-    src = ACLiveSource(Settings(ac_root=tmp_path), reader=reader)
+    src = ACLiveSource(Settings(plugins={"ac": {"root": str(tmp_path)}}), reader=reader)
     f = src.poll()
     assert f.session.car_name == "Car C" and f.session.track_name is None
     src.close()

@@ -42,10 +42,6 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--host")
     serve.add_argument("--port", type=int)
 
-    probe = sub.add_parser("probe", help="capture raw AC shared memory to a file")
-    probe.add_argument("--out", type=Path, required=True)
-    probe.add_argument("--seconds", type=float)
-
     demo = sub.add_parser("demo", help="generate synthetic demo laps")
     demo.add_argument("--laps", type=int, default=5)
     demo.add_argument("--track", default="demo_ring")
@@ -58,6 +54,13 @@ def build_parser() -> argparse.ArgumentParser:
     imp.add_argument("--track")
     imp.add_argument("--layout")
     imp.add_argument("--car")
+
+    from .sources import load_plugins, plugin_commands
+    load_plugins()
+    for cmd in plugin_commands():
+        cp = sub.add_parser(cmd.name, help=cmd.help)
+        cmd.configure(cp)
+        cp.set_defaults(plugin_run=cmd.run)
     return p
 
 
@@ -110,25 +113,6 @@ def cmd_record(args) -> int:
         recorder.flush()
     finally:
         source.close()
-    return 0
-
-
-def cmd_probe(args) -> int:
-    from .probe import capture
-    from .sources.ac.shm import SharedMemoryReader
-
-    settings = _settings(args)
-    stop = threading.Event()
-    reader = SharedMemoryReader()
-    print(f"capturing AC shared memory to {args.out} (Ctrl+C to stop)", flush=True)
-    count = 0
-    try:
-        count = capture(reader, args.out, args.seconds, hz=settings.sample_hz, stop=stop)
-    except KeyboardInterrupt:
-        stop.set()
-    finally:
-        reader.close()
-    print(f"done{f': {count} records' if count else ''}", flush=True)
     return 0
 
 
@@ -216,13 +200,14 @@ def cmd_import(args) -> int:
     return 0
 
 
-COMMANDS = {"record": cmd_record, "probe": cmd_probe, "demo": cmd_demo, "serve": cmd_serve, "run": cmd_run,
-            "import": cmd_import}
+COMMANDS = {"record": cmd_record, "demo": cmd_demo, "serve": cmd_serve, "run": cmd_run, "import": cmd_import}
 
 
 def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     args = build_parser().parse_args(argv)
+    if hasattr(args, "plugin_run"):
+        return args.plugin_run(args, _settings(args))
     handler = COMMANDS.get(args.command)
     if handler is None:
         print(f"'{args.command}' is not implemented yet", file=sys.stderr)

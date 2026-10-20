@@ -19,7 +19,7 @@ python -m venv .venv
 .venv\Scripts\lapbench serve               # only the app (http://127.0.0.1:8765/)
 .venv\Scripts\lapbench demo --laps 4 --track ks_brands_hatch --layout gp   # sample laps
 .venv\Scripts\lapbench import lap.csv --track spa                         # import a CSV lap
-.venv\Scripts\lapbench probe --out captures\first.acprobe.gz              # raw AC capture (debugging)
+.venv\Scripts\lapbench ac-probe --out captures\first.acprobe.gz           # raw AC capture (AC plugin command)
 ```
 
 `python -m lapbench …` works too.
@@ -34,9 +34,10 @@ Optional `lapbench.toml` in the folder you run from (see `lapbench.toml.example`
 |---|---|---|
 | `data_dir` | `data` | where laps are stored (one compressed file per lap) |
 | `source` | — | live source for `run` / `record` (e.g. `"ac"`) |
-| `ac_root` | auto-detected from Steam | Assetto Corsa install folder (track edges, names) |
 | `sample_hz` | `60` | recording rate |
 | `host`, `port` | `127.0.0.1`, `8765` | where the app listens |
+
+Each plugin can have its own `[name]` section, e.g. `[ac]` with `root = "D:/…/assettocorsa"` (the AC install folder; auto-detected from Steam when left out).
 
 ## Tests
 

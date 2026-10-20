@@ -1,8 +1,13 @@
-"""Assetto Corsa plugin: live shared-memory source and track geometry from AI line files."""
-from .. import register_geometry, register_live_source, register_source_info
+"""Assetto Corsa plugin: live shared-memory source, track geometry from AI line files, and the
+`lapbench ac-probe` raw-capture command. Its settings live in the [ac] section of lapbench.toml.
+"""
+from .. import register_command, register_geometry, register_live_source, register_source_info
 from .ai_file import ACGeometryProvider
 from .live import ACLiveSource
+from .probe import configure_command, run_command
 
 register_source_info("ac", "Assetto Corsa")
 register_live_source("ac")(ACLiveSource)
 register_geometry("ac")(ACGeometryProvider)
+register_command("ac-probe", "capture raw Assetto Corsa shared memory to a file (for debugging the mapping)",
+                 configure_command, run_command)

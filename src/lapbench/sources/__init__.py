@@ -8,6 +8,8 @@ from __future__ import annotations
 import importlib
 import logging
 import pkgutil
+from argparse import ArgumentParser, Namespace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
@@ -20,6 +22,26 @@ _LIVE: dict[str, Callable[[Settings], LiveSource]] = {}
 _GEOMETRY: dict[str, Callable[[Settings], TrackGeometryProvider]] = {}
 _IMPORTERS: dict[str, FileImporter] = {}
 _NAMES: dict[str, str] = {}
+_COMMANDS: dict[str, "PluginCommand"] = {}
+
+
+@dataclass(frozen=True)
+class PluginCommand:
+    name: str
+    help: str
+    configure: Callable[[ArgumentParser], None]      # add the command's arguments
+    run: Callable[[Namespace, Settings], int]         # exit code
+
+
+def register_command(name: str, help: str, configure: Callable[[ArgumentParser], None],
+                     run: Callable[[Namespace, Settings], int]) -> None:
+    """A plugin's own CLI command (e.g. a raw-capture tool), added to `lapbench <name>`."""
+    _COMMANDS[name] = PluginCommand(name, help, configure, run)
+
+
+def plugin_commands() -> list[PluginCommand]:
+    return [_COMMANDS[k] for k in sorted(_COMMANDS)]
+
 
 _NOT_PLUGINS = {"base"}
 
@@ -65,6 +87,10 @@ def live_source_names() -> list[str]:
 def geometry_provider(source: str, settings: Settings) -> TrackGeometryProvider | None:
     factory = _GEOMETRY.get(source)
     return factory(settings) if factory else None
+
+
+def geometry_providers(settings: Settings) -> list[tuple[str, TrackGeometryProvider]]:
+    return [(source, factory(settings)) for source, factory in sorted(_GEOMETRY.items())]
 
 
 def importer_for(path: Path) -> FileImporter:

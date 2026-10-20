@@ -3,7 +3,7 @@ from pathlib import Path
 
 from helpers import ac_pages, frame_to_pages, synthetic_frames
 from lapbench.__main__ import build_parser
-from lapbench.probe import CaptureWriter, capture, read_capture, replay_capture
+from lapbench.sources.ac.probe import CaptureWriter, capture, read_capture, replay_capture
 from lapbench.recorder import LapRecorder, run_recorder
 
 
@@ -98,8 +98,8 @@ def test_run_recorder_survives_poll_errors():
 
 def test_cli_parses_commands():
     p = build_parser()
-    a = p.parse_args(["probe", "--out", "x.gz", "--seconds", "5"])
-    assert (a.command, a.out, a.seconds) == ("probe", Path("x.gz"), 5.0)
+    a = p.parse_args(["ac-probe", "--out", "x.gz", "--seconds", "5"])
+    assert (a.command, a.out, a.seconds) == ("ac-probe", Path("x.gz"), 5.0)
     a = p.parse_args(["--data-dir", "d", "record"])
     assert (a.command, a.source, a.data_dir) == ("record", None, Path("d"))
     for cmd in (["run"], ["serve"], ["demo"], ["import", "f.csv"]):

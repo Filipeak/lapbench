@@ -57,8 +57,8 @@ def ai_edges(ai: AiLine) -> tuple[np.ndarray, np.ndarray] | None:
 
 class ACGeometryProvider:
     def __init__(self, settings: Settings):
-        self._root = settings.ac_root
-        self._root_resolved = settings.ac_root is not None
+        self._root = install.configured_root(settings)
+        self._root_resolved = self._root is not None
         self._cache: dict[tuple[str, str], TrackGeometry | None] = {}
 
     def _ac_root(self) -> Path | None:

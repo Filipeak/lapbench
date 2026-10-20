@@ -36,14 +36,14 @@ def _ac_root(tmp_path):
 
 
 def test_provider_resolves_layout_paths(tmp_path):
-    prov = ACGeometryProvider(Settings(ac_root=_ac_root(tmp_path)))
+    prov = ACGeometryProvider(Settings(plugins={"ac": {"root": str(_ac_root(tmp_path))}}))
     foo, bar = prov.get("foo", ""), prov.get("bar", "gp")
     assert foo.left is not None and foo.center.shape[1] == 2
     assert bar.name == "Bar GP" and abs(bar.length - 2 * np.pi * 50 * 719 / 720) < 1
 
 
 def test_provider_missing_track_returns_none(tmp_path):
-    prov = ACGeometryProvider(Settings(ac_root=_ac_root(tmp_path)))
+    prov = ACGeometryProvider(Settings(plugins={"ac": {"root": str(_ac_root(tmp_path))}}))
     assert prov.get("baz", "") is None
 
 
@@ -51,12 +51,12 @@ def test_provider_corrupt_file_returns_none(tmp_path):
     bad = tmp_path / "content" / "tracks" / "bad" / "ai" / "fast_lane.ai"
     bad.parent.mkdir(parents=True)
     bad.write_bytes(b"\x07\x00")
-    assert ACGeometryProvider(Settings(ac_root=tmp_path)).get("bad", "") is None
+    assert ACGeometryProvider(Settings(plugins={"ac": {"root": str(tmp_path)}})).get("bad", "") is None
 
 
 def test_ac_geometry_registered(tmp_path):
     import lapbench.sources.ac  # noqa: F401
-    assert isinstance(geometry_provider("ac", Settings(ac_root=tmp_path)), ACGeometryProvider)
+    assert isinstance(geometry_provider("ac", Settings(plugins={"ac": {"root": str(tmp_path)}})), ACGeometryProvider)
 
 
 @pytest.mark.skipif(find_ac_root() is None, reason="AC not installed")

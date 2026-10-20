@@ -12,8 +12,10 @@ import time
 from pathlib import Path
 from typing import Iterator
 
-from .recorder import LapRecorder
-from .sources.ac.mapping import frame_from_pages
+from ...config import Settings
+from ...recorder import LapRecorder
+from .mapping import frame_from_pages
+from .shm import SharedMemoryReader
 
 _HEADER = struct.Struct("<dIII")
 
@@ -69,3 +71,23 @@ def replay_capture(path: Path, recorder: LapRecorder) -> None:
     for t, phys, graph, static in read_capture(path):
         recorder.feed(frame_from_pages(phys, graph, static), t)
     recorder.flush()
+
+
+def configure_command(parser) -> None:
+    parser.add_argument("--out", type=Path, required=True, help="capture file, e.g. captures/first.acprobe.gz")
+    parser.add_argument("--seconds", type=float, help="stop after this many seconds (default: Ctrl+C)")
+
+
+def run_command(args, settings: Settings) -> int:
+    stop = threading.Event()
+    reader = SharedMemoryReader()
+    print(f"capturing Assetto Corsa shared memory to {args.out} (Ctrl+C to stop)", flush=True)
+    count = 0
+    try:
+        count = capture(reader, args.out, args.seconds, hz=settings.sample_hz, stop=stop)
+    except KeyboardInterrupt:
+        stop.set()
+    finally:
+        reader.close()
+    print(f"done{f': {count} records' if count else ''}", flush=True)
+    return 0

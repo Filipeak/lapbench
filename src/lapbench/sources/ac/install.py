@@ -6,6 +6,12 @@ import re
 from pathlib import Path
 
 
+def configured_root(settings) -> Path | None:
+    """The AC install folder from the [ac] section of lapbench.toml (`root = "..."`), if set."""
+    root = settings.plugin("ac").get("root")
+    return Path(root) if root else None
+
+
 def _steam_path() -> Path | None:
     try:
         import winreg

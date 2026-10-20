@@ -15,7 +15,7 @@ from ..config import Settings
 from ..model import Lap
 from ..recorder import LapRecorder
 from ..storage import LapStore
-from . import geometry_provider, load_plugins, register_geometry, register_live_source, register_source_info
+from . import geometry_providers, load_plugins, register_geometry, register_live_source, register_source_info
 from .base import Frame, SessionKey, TrackGeometry
 
 A_LAT, A_ACC, A_BRK, V_TOP = 12.0, 5.0, 12.0, 70.0     # m/s^2, m/s^2, m/s^2, m/s
@@ -196,7 +196,7 @@ class DemoLiveSource:
 
 
 class DemoGeometryProvider:
-    """demo_ring is built in; any other track borrows Assetto Corsa's geometry."""
+    """demo_ring is built in; any other track borrows geometry from whichever source knows it."""
 
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -205,8 +205,10 @@ class DemoGeometryProvider:
         if track == "demo_ring":
             return demo_ring_geometry()
         load_plugins()
-        ac = geometry_provider("ac", self.settings)
-        return ac.get(track, layout) if ac else None
+        for source, provider in geometry_providers(self.settings):
+            if source != "demo" and (geometry := provider.get(track, layout)) is not None:
+                return geometry
+        return None
 
 
 def generate_demo_laps(store: LapStore, settings: Settings, laps: int = 5, track: str = "demo_ring",
