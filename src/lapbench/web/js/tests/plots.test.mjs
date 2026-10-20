@@ -33,6 +33,10 @@ test('gear labels and splits', () => {
   assert.equal(fmtGear(-1), 'R'); assert.equal(fmtGear(0), 'N'); assert.equal(fmtGear(3), '3');
   assert.deepEqual(gearSplits(0.5, 5.5), [1, 2, 3, 4, 5]);
 });
+test('gear splits thin out when there is no room for every gear (8-speed car with R and N)', () => {
+  assert.deepEqual(gearSplits(-1.5, 8.5, 5), [0, 2, 4, 6, 8]);
+  assert.deepEqual(gearSplits(0.5, 5.5, 5), [1, 2, 3, 4, 5]);
+});
 
 const wheels = { wheel_fl: [1], wheel_fr: [1], wheel_rl: [1], wheel_rr: [1] };
 test('slipRatio: wheel / car speed, blank below 10 km/h', () =>

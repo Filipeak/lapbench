@@ -48,9 +48,12 @@ export function pickWheelLap(plotted, chosenId) {
 }
 
 export const fmtGear = g => (g == null ? '—' : g < 0 ? 'R' : g === 0 ? 'N' : String(g));
-export const gearSplits = (min, max) => {
+/** Gear ticks; with room for fewer than every gear, every 2nd (3rd, ...) gear counted from N. */
+export const gearSplits = (min, max, maxTicks = Infinity) => {
+  const lo = Math.ceil(min), hi = Math.floor(max);
+  const step = Math.max(1, Math.ceil((hi - lo + 1) / maxTicks));
   const out = [];
-  for (let g = Math.ceil(min); g <= Math.floor(max); g++) out.push(g);
+  for (let g = lo; g <= hi; g++) if (step === 1 || g % step === 0) out.push(g);
   return out;
 };
 
@@ -168,7 +171,7 @@ export function createPlots(el, state, colors, { onCursor, onRange } = {}) {
         : laps.length ? alignSeries(laps.map((l, i) => [l.xs, ys[i]])) : [[0, full[1]]];
       const range = yRange(spec, ys);
       const yAxis = { ...AXIS, size: 52, values: (u, vals) => vals.map(v => (spec.k === 'delta' || spec.wheels ? v.toFixed(1) : spec.k === 'gear' ? fmtGear(v) : String(Math.round(v)))) };
-      if (spec.step) yAxis.splits = (u, i, min, max) => gearSplits(min, max);
+      if (spec.step) yAxis.splits = (u, i, min, max) => gearSplits(min, max, Math.max(2, Math.floor(u.bbox.height / devicePixelRatio / 16)));
       const opts = {
         width, height: spec.h + (last ? X_AXIS_H : 0),
         legend: { show: false },

@@ -7,6 +7,7 @@ const slip = (lap, key, i) => {
   const w = lap.ch[key]?.[i], v = lap.ch.speed?.[i];
   return w == null || v == null || v < SLIP_MIN_KMH ? '\u2014' : (w / v).toFixed(2);
 };
+const slipPair = (lap, a, b, i) => `<span class="sm">${slip(lap, a, i)}/${slip(lap, b, i)}</span>`;
 const hasWheels = lap => ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'].some(k => k in lap.ch);
 
 const fmtGear = g => (g < 0 ? 'R' : g === 0 ? 'N' : String(g));
@@ -39,8 +40,8 @@ export function readoutHtml(plotted, idx) {
     + row('Steering', (l, i) => num(Math.round(l.ch.steer[i] * 100), '%'), 'steer')
     + row('RPM', (l, i) => num(Math.round(l.ch.rpm[i]), ''), 'rpm')
     + (plotted.some(hasWheels)
-      ? row('Slip front', (l, i) => (hasWheels(l) ? num(`${slip(l, 'wheel_fl', i)} / ${slip(l, 'wheel_fr', i)}`, '') : '\u2014'))
-        + row('Slip rear', (l, i) => (hasWheels(l) ? num(`${slip(l, 'wheel_rl', i)} / ${slip(l, 'wheel_rr', i)}`, '') : '\u2014'))
+      ? row('Slip front', (l, i) => (hasWheels(l) ? slipPair(l, 'wheel_fl', 'wheel_fr', i) : '\u2014'))
+        + row('Slip rear', (l, i) => (hasWheels(l) ? slipPair(l, 'wheel_rl', 'wheel_rr', i) : '\u2014'))
       : '')
     + row('Delta', (l, i) => {
       if (l.isRef) return '<span class="u">ref</span>';
