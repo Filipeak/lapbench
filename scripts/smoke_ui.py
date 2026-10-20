@@ -110,6 +110,18 @@ def plot_checks(dom):
 EXTRA_CHECKS.append(plot_checks)
 
 
+def map_checks(dom):
+    svg = dom.find(id="map")
+    ticked = sum("checked" in i.attrs for i in dom.find(id="laps").find_all(tag="input"))
+    return [("map has a track surface", len(svg.find_all(tag="polygon")) == 1),
+            ("map has 2 edges + 1 line per ticked lap", len(svg.find_all(tag="polyline")) == 2 + ticked),
+            ("map has a viewBox", bool(svg.attrs.get("viewbox"))),
+            ("maximize button", dom.find(id="maxbtn") is not None)]
+
+
+EXTRA_CHECKS.append(map_checks)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--empty", action="store_true")

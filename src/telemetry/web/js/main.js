@@ -1,11 +1,12 @@
 // Wiring: track/car selectors, lap list, lap data loading, polling, empty state.
 
-import { getLapData, getLaps, getTracks } from './api.js';
+import { getGeometry, getLapData, getLaps, getTracks } from './api.js';
 import { ColorSlots } from './colors.js';
 import { bindLapsPanel, defaultTicks, pickReference } from './lapsPanel.js';
 import { createPlots } from './plots.js';
 import { fmtCursorX, renderReadout } from './readout.js';
 import { createState } from './state.js';
+import { createTrackMap } from './trackMap.js';
 import { bsearchNearest } from './util.js';
 
 const POLL_MS = 5000;
@@ -46,7 +47,9 @@ async function refreshTracks() {
   tracksJson = json;
   const empty = tracks.length === 0;
   $('#empty').hidden = !empty;
+  const wasHidden = $('#main').hidden;
   $('#main').hidden = empty;
+  if (wasHidden && !empty) map?.refit();
   let { selection } = state.get();
   const stillThere = selection && tracks.some(t => trackKey(t) === trackKey(selection));
   if (!empty && !stillThere) selection = selectionFor(tracks[0]);
@@ -103,6 +106,7 @@ function bindTopBar() {
 }
 
 let plots = null;
+let map = null;
 
 /** Move every readout to x (metres or seconds, depending on the mode). */
 function showCursor(x) {
@@ -113,6 +117,19 @@ function showCursor(x) {
   app.onCursor?.(x, idx, plotted);
 }
 
+function bindMap() {
+  map = createTrackMap(
+    { wrap: $('#mapwrap'), svg: $('#map'), panel: $('#map-panel'), backdrop: $('#backdrop'), maxBtn: $('#maxbtn') },
+    { onHoverX: x => { showCursor(x); plots.setCursorX(x); } },
+  );
+  app.onCursor = (x, idx) => map.setCursor(idx);
+  state.on('xRange', ({ xRange }) => (xRange ? map.fitRange(...xRange) : map.fitAll()));
+  state.on('selection', async ({ selection }) => {
+    const geometry = await getGeometry(selection).catch(() => null);
+    if (state.get().selection === selection) map.setGeometry(geometry);
+  });
+}
+
 function bindPlots() {
   plots = createPlots($('#plots'), state, colors, {
     onCursor: showCursor,
@@ -120,6 +137,8 @@ function bindPlots() {
   });
   const rebuild = () => {
     plots.rebuild();
+    map.setLaps(plots.laps());
+    map.setCursor(null);
     renderReadout([$('#ro'), $('#ro-max')], plots.laps(), null);
     $('#ro-x').textContent = '';
   };
@@ -135,6 +154,7 @@ export const app = { state, colors, showCursor, get plots() { return plots; }, o
 async function start() {
   bindTopBar();
   bindLapsPanel($('#laps tbody'), state, colors);
+  bindMap();
   bindPlots();
   state.on('selection', () => loadLaps(true));
   state.on(['ticked', 'refId'], loadLapData);
