@@ -281,7 +281,8 @@ export function createPlots(el, state, colors, { onCursor, onRange } = {}) {
     setCursorX(x) {
       const u = charts[0];
       if (!u) return;
-      u.setCursor({ left: u.valToPos(x, 'x'), top: 10 });
+      // setCursor(opts, fireHooks, publish): without publish = true uPlot moves only this chart, not the synced ones
+      u.setCursor({ left: u.valToPos(x, 'x'), top: 10 }, true, true);
     },
     resetZoom() { charts.forEach(c => c.setScale('x', { min: full[0], max: full[1] })); },
     /** Zoom every chart to [lo, hi] (the setScale hook syncs the rest and reports the range). */
