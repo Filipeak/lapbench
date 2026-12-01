@@ -73,3 +73,26 @@ test('time labels never show 60 seconds when a tick value carries float noise', 
   assert.deepEqual(axisLabels([119.99999], 10, 'time'), ['2:00']);
   assert.deepEqual(axisLabels([59.99999], 0.5, 'time'), ['1:00.0']);
 });
+
+test('visibleSpecs: available charts minus the hidden ones', async () => {
+  const { visibleSpecs } = await import('../plots.js');
+  const lap = { ch: { time: [0], dist: [0], speed: [0], x: [0], z: [0], throttle: [0], brake: [0] } };
+  assert.deepEqual(visibleSpecs([lap], ['delta', 'throttle']).map(s => s.k), ['speed', 'brake']);
+  assert.deepEqual(visibleSpecs([lap], []).map(s => s.k), ['delta', 'speed', 'throttle', 'brake']);
+});
+
+test('plotToggles: one per available chart, plus G-G when a lap has G data', async () => {
+  const { plotToggles } = await import('../plots.js');
+  const bare = { ch: { time: [0], dist: [0], speed: [0], x: [0], z: [0] } };
+  assert.deepEqual(plotToggles([bare]), [{ k: 'delta', name: 'Delta' }, { k: 'speed', name: 'Speed' }]);
+  const withG = { ch: { ...bare.ch, g_lat: [0], g_lon: [0] } };
+  assert.deepEqual(plotToggles([withG]).map(t => t.k), ['delta', 'speed', 'gg']);
+  assert.deepEqual(plotToggles([]), []);
+});
+
+test('hiddenFor: All shows every chart, None hides every available one', async () => {
+  const { hiddenFor } = await import('../plots.js');
+  const toggles = [{ k: 'delta' }, { k: 'speed' }, { k: 'gg' }];
+  assert.deepEqual(hiddenFor('all', toggles), []);
+  assert.deepEqual(hiddenFor('none', toggles), ['delta', 'speed', 'gg']);
+});

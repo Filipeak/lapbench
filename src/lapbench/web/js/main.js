@@ -1,21 +1,35 @@
-// Wiring: track/car selectors, lap list, lap data loading, polling, empty state.
+// Wiring: track/car selectors, lap list, corners, lap data loading, polling, empty state.
 
-import { getGeometry, getLapData, getLaps, getTracks } from './api.js';
+import { getCorners, getGeometry, getLapData, getLaps, getTracks } from './api.js';
 import { ColorSlots } from './colors.js';
+import { cornerCardHtml, cornerControlsHtml, cornerListHtml, cornerModel, cornerTheoHtml, markers, pickCornerLap } from './corners.js';
 import { createGG } from './ggCircle.js';
-import { bindLapsPanel, defaultTicks, pickReference } from './lapsPanel.js';
-import { createPlots } from './plots.js';
+import { bindLapsPanel, defaultTicks, MAX_TICKED, pickReference } from './lapsPanel.js';
+import { createPlots, hiddenFor, plotToggles } from './plots.js';
 import { fmtCursorX, renderReadout } from './readout.js';
 import { createState } from './state.js';
 import { createTrackMap } from './trackMap.js';
-import { bsearchNearest } from './util.js';
+import { bsearchNearest, escapeHtml } from './util.js';
 
 const POLL_MS = 5000;
 const $ = sel => document.querySelector(sel);
 
+// what is shown or hidden is remembered in the browser between visits
+const STORE = 'lapbench.';
+const remembered = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem(STORE + key)) ?? fallback; } catch { return fallback; }
+};
+
 const state = createState({
   tracks: [], selection: null, laps: [], sessions: [], ticked: [], refId: null,
   mode: 'dist', xRange: null, lapData: {}, geometry: null, wheelLap: null,
+  corners: null, cornerLap: null, cornerVs: 'ref', corner: null,     // the Corners row
+  hiddenPlots: remembered('hiddenPlots', []), cornersOpen: remembered('cornersOpen', true), cornerMarks: remembered('cornerMarks', true),
+});
+state.on(['hiddenPlots', 'cornersOpen', 'cornerMarks'], s => {
+  for (const k of ['hiddenPlots', 'cornersOpen', 'cornerMarks']) {
+    try { localStorage.setItem(STORE + k, JSON.stringify(s[k])); } catch { /* private mode: just not remembered */ }
+  }
 });
 const colors = new ColorSlots();
 const dataCache = new Map();          // `${id}|${ref}` -> {channels, delta}
@@ -122,7 +136,7 @@ function showCursor(x) {
 function bindMap() {
   map = createTrackMap(
     { wrap: $('#mapwrap'), svg: $('#map'), panel: $('#map-panel'), backdrop: $('#backdrop'), maxBtn: $('#maxbtn') },
-    { onHoverX: x => { showCursor(x); plots.setCursorX(x); } },
+    { onHoverX: x => { showCursor(x); plots.setCursorX(x); }, onCornerClick: i => selectCorner(i) },
   );
   gg = createGG($('#gg'));
   app.onCursor = (x, idx) => { map.setCursor(idx); gg.setCursor(idx); };
@@ -146,14 +160,132 @@ function bindPlots() {
     map.setLaps(plots.laps());
     map.setCursor(null);
     gg.setLaps(plots.laps(), state.get().xRange);
+    if (state.get().hiddenPlots.includes('gg')) $('#gg').hidden = true;
+    renderPlotToggles();
     renderReadout([$('#ro'), $('#ro-max')], plots.laps(), null);
     $('#ro-x').textContent = '';
+    if (state.get().corner != null) zoomToCorner(state.get().corner);     // a rebuild starts fully zoomed out
   };
-  state.on(['lapData', 'mode', 'wheelLap'], rebuild);
+  state.on(['lapData', 'mode', 'wheelLap', 'hiddenPlots'], rebuild);
+  $('#plot-toggles').addEventListener('click', e => {
+    const set = e.target.closest('button[data-set]');
+    if (set) {
+      if (!set.disabled) state.set({ hiddenPlots: hiddenFor(set.dataset.set, plotToggles(plots.laps())) });
+      return;
+    }
+    const b = e.target.closest('button[data-k]');
+    if (!b) return;
+    const { hiddenPlots } = state.get();
+    state.set({ hiddenPlots: hiddenPlots.includes(b.dataset.k) ? hiddenPlots.filter(k => k !== b.dataset.k) : [...hiddenPlots, b.dataset.k] });
+  });
   $('#reset').addEventListener('click', () => plots.resetZoom());
   let timer;
   window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => plots.resize(), 120); });
   rebuild();
+}
+
+// ---- Corners row ----
+
+let cornersReq = 0;
+async function loadCorners() {
+  const { selection } = state.get();
+  if (!selection) return;
+  const req = ++cornersReq;
+  const body = await getCorners(selection).catch(() => null);
+  if (req !== cornersReq || state.get().selection !== selection) return;
+  state.set({ corners: body ?? { kind: 'none', corners: [], laps: {}, best: [], theoretical_best: null, best_lap: null } });
+}
+
+function cornerLapId() {
+  const { laps, ticked, refId, cornerLap } = state.get();
+  return pickCornerLap(laps, ticked, pickReference(laps, ticked, refId), cornerLap);
+}
+
+/** Zoom the plots (and with them the map) to a corner; in Time mode via the analysed lap's clock. */
+function zoomToCorner(i) {
+  const { corners, mode, lapData } = state.get();
+  const c = corners?.corners[i];
+  if (!c) return;
+  const pad = Math.min(40, (c.end - c.start) * 0.1);
+  let lo = c.start - pad, hi = c.end + pad;
+  if (mode === 'time') {
+    const ch = lapData[cornerLapId()]?.channels;
+    if (!ch) return;
+    [lo, hi] = [lo, hi].map(d => ch.time[bsearchNearest(ch.dist, d)]);
+  }
+  plots.setRange(lo, hi);
+}
+
+function selectCorner(i) {
+  const again = state.get().corner === i;
+  state.set({ corner: again ? null : i });
+  if (again) plots.resetZoom(); else zoomToCorner(i);
+}
+
+function tickLap(id) {
+  const { ticked } = state.get();
+  if (ticked.includes(id) || ticked.length >= MAX_TICKED || !colors.assign(id)) return;
+  state.set({ ticked: [...ticked, id] });
+}
+
+function renderCorners() {
+  const s = state.get();
+  $('#corners-panel').classList.toggle('folded', !s.cornersOpen);
+  $('#corners-panel .corners-body').hidden = !s.cornersOpen;
+  const fold = $('#corners-fold');
+  fold.setAttribute('aria-expanded', String(s.cornersOpen));
+  fold.title = s.cornersOpen ? 'Collapse the Corners panel' : 'Expand the Corners panel';
+  const marks = $('#marksbtn');
+  marks.classList.toggle('on', s.cornerMarks);
+  marks.title = s.cornerMarks ? 'Hide the corner markers' : 'Show the corner markers';
+  const m = cornerModel(s, id => colors.colorOf(id), pickReference(s.laps, s.ticked, s.refId));
+  const scroll = $('#corner-list .cl-scroll')?.scrollTop ?? 0;
+  $('#corner-ctl').innerHTML = cornerControlsHtml(m);
+  $('#corner-theo').innerHTML = cornerTheoHtml(m);
+  $('#corner-list').innerHTML = cornerListHtml(m);
+  const list = $('#corner-list .cl-scroll');
+  if (list) list.scrollTop = scroll;
+  $('#corner-card').innerHTML = cornerCardHtml(m);
+  map.setCorners(m.empty || !s.cornerMarks ? [] : markers(m.rows, s.corner));
+}
+
+function bindCorners() {
+  const ctl = $('#corner-ctl');
+  ctl.addEventListener('change', e => { if (e.target.id === 'corner-lap') state.set({ cornerLap: e.target.value }); });
+  ctl.addEventListener('click', e => {
+    const vs = e.target.closest('#corner-vs button');
+    if (!vs || vs.disabled) return;
+    const { laps, ticked, refId, cornerLap } = state.get();
+    const toRefOwnLap = vs.dataset.vs === 'ref' && cornerLap === pickReference(laps, ticked, refId);
+    state.set({ cornerVs: vs.dataset.vs, ...(toRefOwnLap ? { cornerLap: null } : {}) });
+  });
+  $('#corner-list').addEventListener('click', e => {
+    const row = e.target.closest('tr.corner');
+    if (row) selectCorner(Number(row.dataset.i));
+  });
+  $('#corner-card').addEventListener('click', e => {
+    const b = e.target.closest('[data-tick]');
+    if (b && !b.disabled) tickLap(b.dataset.tick);
+  });
+  $('#corners-fold').addEventListener('click', () => state.set({ cornersOpen: !state.get().cornersOpen }));
+  $('#marksbtn').addEventListener('click', () => state.set({ cornerMarks: !state.get().cornerMarks }));
+  state.on('selection', () => state.set({ corners: null, corner: null, cornerLap: null }));
+  state.on('laps', loadCorners);
+  state.on(['corners', 'ticked', 'refId', 'cornerLap', 'cornerVs', 'corner', 'laps', 'cornersOpen', 'cornerMarks'], renderCorners);
+}
+
+function renderPlotToggles() {
+  const hidden = state.get().hiddenPlots;
+  const toggles = plotToggles(plots.laps());
+  if (!toggles.length) { $('#plot-toggles').innerHTML = ''; return; }
+  const shown = toggles.filter(t => !hidden.includes(t.k)).length;
+  $('#plot-toggles').innerHTML = `<span class="ptog-set">`
+    + `<button data-set="all" ${shown === toggles.length ? 'disabled' : ''} title="Show every chart">All</button>`
+    + `<button data-set="none" ${shown === 0 ? 'disabled' : ''} title="Hide every chart">None</button></span>`
+    + toggles.map(t => {
+      const off = hidden.includes(t.k);
+      return `<button data-k="${t.k}" class="${off ? 'off' : ''}" aria-pressed="${!off}" title="${off ? 'Show' : 'Hide'} ${escapeHtml(t.name)}">${escapeHtml(t.name)}</button>`;
+    }).join('');
 }
 
 export const app = { state, colors, showCursor, get plots() { return plots; }, onCursor: null };
@@ -163,6 +295,7 @@ async function start() {
   bindLapsPanel($('#laps tbody'), state, colors);
   bindMap();
   bindPlots();
+  bindCorners();
   state.on('selection', () => loadLaps(true));
   state.on(['ticked', 'refId'], loadLapData);
   await refreshTracks();

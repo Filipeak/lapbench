@@ -2,6 +2,10 @@
 
 Record, import and analyse racing laps from any telemetry source. You get synced plots of speed, pedals, wheel slip, steering, gear, RPM and the time delta, plus a zoomable track map with the real track edges and your racing line and a G-G circle (sideways against forward/back G), so you can compare laps.
 
+The **Corners** row shows where a lap gains and loses time, corner by corner, against the reference lap or against your best run of each corner. It also shows your **theoretical best**: your best corners from all your clean laps, added up. Click a corner to zoom the plots and the map to it. Corner names come from the track (AC's `data/sections.ini`). On tracks without them, corners are found in your fastest lap.
+
+To keep the screen short, click the chips above the plots to hide charts you don't need (or All / None), collapse the Corners panel with the chevron next to its name, and turn the corner markers on the map off and on with ◉. The browser remembers these choices.
+
 Sources are plugins inside this project (`src/lapbench/sources/`). Assetto Corsa (via its live shared memory) is the first one. See [docs/plugins.md](docs/plugins.md) for the data contract and how to add a source.
 
 ## Install

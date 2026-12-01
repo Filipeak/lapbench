@@ -113,7 +113,12 @@ def demo_checks(dom):
             ("track label names the source", "Demo" in dom.find(id="track").all_text()),
             ("wheel slip chart present", "Wheel slip" in dom.find(id="plots").all_text()),
             ("G-G circle shown under the plots", "hidden" not in dom.find(id="gg").attrs
-             and len(dom.find(id="gg").find_all(tag="canvas")) == 2)]
+             and len(dom.find(id="gg").find_all(tag="canvas")) == 2),
+            ("corner list has rows", len(dom.find(id="corner-list").find_all(cls="corner")) >= 3),
+            ("corner dots on the map", len(svg.find_all(cls="corner-dot")) >= 3),
+            ("theoretical best shown", "Theoretical best" in dom.find(id="corner-theo").all_text()),
+            ("a show / hide chip per chart + G-G, plus All / None", len(dom.find(id="plot-toggles").find_all(tag="button")) == DEMO_CHARTS + 3),
+            ("corner markers button on the map", dom.find(id="marksbtn") is not None)]
 
 
 def csv_checks(dom):

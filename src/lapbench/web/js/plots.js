@@ -1,5 +1,6 @@
 // Stacked uPlot charts with one shared cursor and one shared x zoom.
 
+import { hasG } from './ggCircle.js';
 import { pickReference } from './lapsPanel.js';
 import { lapLabel } from './readout.js';
 import { bsearchNearest, escapeHtml, fmtDelta } from './util.js';
@@ -110,6 +111,18 @@ export function availableSpecs(plotted) {
   return CHANNEL_SPECS.filter(spec => spec.k === 'delta' || plotted.some(l => hasChannel(l, spec)));
 }
 
+/** The charts drawn: the available ones the user has not hidden (hidden: list of spec keys). */
+export const visibleSpecs = (plotted, hidden) => availableSpecs(plotted).filter(spec => !hidden.includes(spec.k));
+
+/** The hidden list after pressing All (show every chart) or None (hide every chart in `toggles`). */
+export const hiddenFor = (choice, toggles) => (choice === 'none' ? toggles.map(t => t.k) : []);
+
+/** One show / hide chip per available chart, plus the G-G circle when a lap has G data. */
+export function plotToggles(plotted) {
+  if (!plotted.length) return [];
+  return [...availableSpecs(plotted).map(s => ({ k: s.k, name: s.name })), ...(plotted.some(hasG) ? [{ k: 'gg', name: 'G-G' }] : [])];
+}
+
 const fmtValue = (spec, v) => {
   if (v == null) return '—';
   if (spec.k === 'delta') return fmtDelta(v);
@@ -169,7 +182,11 @@ export function createPlots(el, state, colors, { onCursor, onRange } = {}) {
     const ref = plotted.find(l => l.isRef);
     const sync = uPlot.sync(`plots-${mode}`);
     const width = el.clientWidth;
-    const specs = availableSpecs(plotted);
+    const specs = visibleSpecs(plotted, state.get().hiddenPlots || []);
+    if (!specs.length) {
+      el.innerHTML = '<div class="none">Every chart is hidden: switch some back on above.</div>';
+      return;
+    }
     const wheelLap = plotted.find(l => l.id === pickWheelLap(plotted, state.get().wheelLap));
     specs.forEach((spec, ci) => {
       const last = ci === specs.length - 1;
@@ -267,6 +284,8 @@ export function createPlots(el, state, colors, { onCursor, onRange } = {}) {
       u.setCursor({ left: u.valToPos(x, 'x'), top: 10 });
     },
     resetZoom() { charts.forEach(c => c.setScale('x', { min: full[0], max: full[1] })); },
+    /** Zoom every chart to [lo, hi] (the setScale hook syncs the rest and reports the range). */
+    setRange(lo, hi) { charts[0]?.setScale('x', { min: Math.max(full[0], lo), max: Math.min(full[1], hi) }); },
     resize() { charts.forEach(c => c.setSize({ width: el.clientWidth, height: c.height })); },
     laps: () => plotted,
   };

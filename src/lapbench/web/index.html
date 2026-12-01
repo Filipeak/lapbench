@@ -41,6 +41,7 @@
           <svg id="map"></svg>
           <div class="map-ctl">
             <button id="maxbtn" title="Maximize (Esc to close)">⛶</button>
+            <button id="marksbtn" class="on" title="Hide the corner markers">◉</button>
             <button data-z="0.7" title="Zoom in">+</button>
             <button data-z="1.4" title="Zoom out">−</button>
             <button data-z="fit" title="Fit whole track">⤢</button>
@@ -53,7 +54,14 @@
         <div class="ro" id="ro"></div>
       </section>
     </div>
-    <section class="panel"><div class="plots" id="plots"></div><div class="gg" id="gg" hidden></div></section>
+    <section class="panel corners" id="corners-panel">
+      <div class="panel-h"><button class="fold" id="corners-fold" aria-expanded="true" title="Collapse the Corners panel"><span class="arrow"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="panel-t">Corners</span></button><span class="cl-ctl" id="corner-ctl"></span><span class="spacer"></span><span class="cl-theo" id="corner-theo"></span></div>
+      <div class="corners-body">
+        <div id="corner-list"></div>
+        <div class="cc" id="corner-card"></div>
+      </div>
+    </section>
+    <section class="panel"><div class="ptog" id="plot-toggles" role="group" aria-label="Charts shown"></div><div class="plots" id="plots"></div><div class="gg" id="gg" hidden></div></section>
   </main>
   <div class="backdrop" id="backdrop"></div>
 </div>
