@@ -3,10 +3,11 @@
 import { getCorners, getGeometry, getLapData, getLaps, getTracks } from './api.js';
 import { ColorSlots } from './colors.js';
 import { cornerCardHtml, cornerControlsHtml, cornerListHtml, cornerModel, cornerTheoHtml, markers, pickCornerLap } from './corners.js';
+import { gainLevels, gainRate, rateScale } from './gainLine.js';
 import { createGG } from './ggCircle.js';
 import { bindLapsPanel, defaultTicks, MAX_TICKED, pickReference } from './lapsPanel.js';
 import { createPlots, hiddenFor, plotToggles } from './plots.js';
-import { fmtCursorX, renderReadout } from './readout.js';
+import { fmtCursorX, lapLabel, renderReadout } from './readout.js';
 import { createState } from './state.js';
 import { createTrackMap } from './trackMap.js';
 import { bsearchNearest, escapeHtml } from './util.js';
@@ -25,9 +26,11 @@ const state = createState({
   mode: 'dist', xRange: null, lapData: {}, geometry: null, wheelLap: null,
   corners: null, cornerLap: null, cornerVs: 'ref', corner: null,     // the Corners row
   hiddenPlots: remembered('hiddenPlots', []), cornersOpen: remembered('cornersOpen', true), cornerMarks: remembered('cornerMarks', true),
+  cornerSort: remembered('cornerSort', 'loss'), lineGain: remembered('lineGain', false),
 });
-state.on(['hiddenPlots', 'cornersOpen', 'cornerMarks'], s => {
-  for (const k of ['hiddenPlots', 'cornersOpen', 'cornerMarks']) {
+const REMEMBERED = ['hiddenPlots', 'cornersOpen', 'cornerMarks', 'cornerSort', 'lineGain'];
+state.on(REMEMBERED, s => {
+  for (const k of REMEMBERED) {
     try { localStorage.setItem(STORE + k, JSON.stringify(s[k])); } catch { /* private mode: just not remembered */ }
   }
 });
@@ -162,6 +165,7 @@ function bindPlots() {
     gg.setLaps(plots.laps(), state.get().xRange);
     if (state.get().hiddenPlots.includes('gg')) $('#gg').hidden = true;
     renderPlotToggles();
+    renderGainLine();
     renderReadout([$('#ro'), $('#ro-max')], plots.laps(), null);
     $('#ro-x').textContent = '';
     if (state.get().corner != null) zoomToCorner(state.get().corner);     // a rebuild starts fully zoomed out
@@ -260,6 +264,8 @@ function bindCorners() {
     state.set({ cornerVs: vs.dataset.vs, ...(toRefOwnLap ? { cornerLap: null } : {}) });
   });
   $('#corner-list').addEventListener('click', e => {
+    const sort = e.target.closest('th[data-sort]');
+    if (sort) { state.set({ cornerSort: sort.dataset.sort }); return; }
     const row = e.target.closest('tr.corner');
     if (row) selectCorner(Number(row.dataset.i));
   });
@@ -269,9 +275,35 @@ function bindCorners() {
   });
   $('#corners-fold').addEventListener('click', () => state.set({ cornersOpen: !state.get().cornersOpen }));
   $('#marksbtn').addEventListener('click', () => state.set({ cornerMarks: !state.get().cornerMarks }));
+  $('#gainbtn').addEventListener('click', () => state.set({ lineGain: !state.get().lineGain }));
+  state.on(['lineGain', 'cornerLap', 'cornerVs', 'refId', 'ticked'], renderGainLine);
   state.on('selection', () => state.set({ corners: null, corner: null, cornerLap: null }));
   state.on('laps', loadCorners);
-  state.on(['corners', 'ticked', 'refId', 'cornerLap', 'cornerVs', 'corner', 'laps', 'cornersOpen', 'cornerMarks'], renderCorners);
+  state.on(['corners', 'ticked', 'refId', 'cornerLap', 'cornerVs', 'corner', 'laps', 'cornersOpen', 'cornerMarks', 'cornerSort'], renderCorners);
+}
+
+/** The analysed lap's line in gain / loss colours against the reference (the Delta plot's comparison). */
+function renderGainLine() {
+  const s = state.get();
+  const plotted = plots.laps();
+  const ref = plotted.find(l => l.isRef);
+  const lap = plotted.find(l => l.id === cornerLapId() && !l.isRef && l.delta);
+  const btn = $('#gainbtn'), legend = $('#gain-legend');
+  btn.classList.toggle('on', Boolean(s.lineGain && lap && ref));
+  if (!lap || !ref) {
+    btn.title = 'Colour the line by time gained / lost (tick a second lap)';
+    map.setGain(null);
+    legend.hidden = true;
+    return;
+  }
+  const names = `${lapLabel(lap.meta, false)} vs ${lapLabel(ref.meta, false)}`;
+  btn.title = s.lineGain ? 'Plain lap colours' : `Colour ${names} by time gained / lost`;
+  if (!s.lineGain) { map.setGain(null); legend.hidden = true; return; }
+  const rate = gainRate(lap.ch.dist, lap.delta);
+  map.setGain({ id: lap.id, levels: gainLevels(rate, rateScale(rate)) });
+  legend.innerHTML = '<span>losing</span><i style="background:linear-gradient(90deg,#e66767,#5a626e,#3fbf6f)"></i>'
+    + `<span>gaining</span><span class="vs">${escapeHtml(names)}</span>`;
+  legend.hidden = false;
 }
 
 function renderPlotToggles() {

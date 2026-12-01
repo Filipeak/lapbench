@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BEST_COLOR, cornerCardHtml, cornerControlsHtml, cornerListHtml, cornerModel, cornerRows, cornerTheoHtml, effectiveVs,
-  fmtShift, markers, pickCornerLap, sortByLoss,
+  BEST_COLOR, consistency, cornerCardHtml, cornerControlsHtml, cornerListHtml, cornerModel, cornerRows, cornerTheoHtml,
+  effectiveVs, fmtShift, fmtSlip, markers, pickCornerLap, sortByLoss, sortRows,
 } from '../corners.js';
 
 const laps = [
-  { id: 'a', session_id: 's1', session_started: '2026-11-03T14:45:25', lap_number: 9, lap_time_ms: 90945 },
-  { id: 'b', session_id: 's2', session_started: '2026-10-21T16:21:51', lap_number: 12, lap_time_ms: 91198 },
-  { id: 'c', session_id: 's2', session_started: '2026-10-21T16:21:51', lap_number: 7, lap_time_ms: 92749 },
+  { id: 'a', session_id: 's1', session_started: '2026-11-03T14:45:25', lap_number: 9, lap_time_ms: 90945, valid: true },
+  { id: 'b', session_id: 's2', session_started: '2026-10-21T16:21:51', lap_number: 12, lap_time_ms: 91198, valid: true },
+  { id: 'c', session_id: 's2', session_started: '2026-10-21T16:21:51', lap_number: 7, lap_time_ms: 92749, valid: false },
 ];
 const row = (time, extra = {}) => ({ time, entry: 200, min: 100, min_at: 500, exit: 250, brake_at: 400, full_at: 600, ...extra });
 const corners = {
@@ -105,4 +105,40 @@ test('card: biggest loss without a corner, the two runs side by side with one', 
   assert.match(html, /Lap 12 · 21 Oct vs Lap 9 · 3 Nov/);
   const best = cornerCardHtml(cornerModel(state({ corner: 2, cornerVs: 'best', cornerLap: 'a' }), colorOf, 'a'));
   assert.match(best, /Best here:<\/span> Lap 12 · 21 Oct <span class="hint">· in the plots/);
+});
+
+test('consistency: clean laps only, best and median per corner', () => {
+  const [village, , club] = consistency(corners, laps);
+  assert.deepEqual([village.n, village.best, village.median], [2, 4.4, 4.6]);
+  assert.deepEqual(club.times.map(t => t.lap), ['b', 'a']);
+});
+
+test('rows carry the typical gap to the best; sorting by it', () => {
+  const rows = cornerRows(corners, 'b', 'ref', 'a', consistency(corners, laps));
+  assert.deepEqual(rows.map(r => Number(r.typical.toFixed(3))), [0.2, 0.025, 0.15]);
+  assert.deepEqual(sortRows(rows, 'typical').map(r => r.i), [0, 2, 1]);
+  assert.deepEqual(sortRows(rows, 'loss').map(r => r.i), sortByLoss(rows).map(r => r.i));
+});
+
+test('slip reads as wheels and percent', () => {
+  assert.equal(fmtSlip({ wheels: 'FR', at: 733, slip: 54, m: 25.4 }), 'FR 54 %');
+  assert.equal(fmtSlip(null), 'none');
+  assert.equal(fmtSlip(undefined), '—');
+});
+
+const slipped = { ...corners, laps: { ...corners.laps, a: [row(4.4, { lockup: null, spin: null }), row(6.7), row(11.4)], b: [row(4.8, { lockup: { wheels: 'FR', at: 733, slip: 54, m: 25.4 }, spin: null }), row(6.75), row(11.1)] } };
+
+test('list: header sorts, lock-up tag on the analysed lap', () => {
+  const html = cornerListHtml(cornerModel(state({ corners: slipped, cornerSort: 'typical' }), colorOf, 'a'));
+  assert.match(html, /data-sort="loss"/);
+  assert.match(html, /data-sort="typical" class="on"/);
+  assert.match(html, /class="slip lock"[^>]*>lock-up</);
+  assert.match(html, /\+0\.200/);
+});
+
+test('card: lock-up row and the clean-lap strip', () => {
+  const html = cornerCardHtml(cornerModel(state({ corners: slipped, corner: 0 }), colorOf, 'a'));
+  assert.match(html, /Lock-up<\/td><td class="num[^"]*">none<\/td><td class="num[^"]*"[^>]*>FR 54 %/);
+  assert.match(html, /Your 2 clean laps here/);
+  assert.equal((html.match(/class="dot/g) || []).length, 2);
 });

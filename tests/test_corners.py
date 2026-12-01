@@ -150,3 +150,49 @@ def test_a_split_the_car_only_accelerates_through_has_no_brake_point():
     splits = [Split("S1", 0, 300, True), Split("C", 300, 500, False), Split("A", 500, 800, False), Split("S2", 800, 1000, True)]
     rows = corner_metrics(_lap(), splits)
     assert rows[1]["brake_at"] == 380 and rows[2]["brake_at"] is None
+
+
+# ---- lock-ups and wheelspin ----
+
+def _with_wheels(ch, lock=None, spin=None):
+    """Wheels at car speed; lock = (wheel, start, end, ratio) and spin likewise override stretches."""
+    ch = dict(ch)
+    for k in ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"):
+        ch[k] = ch["speed"].copy()
+    for ev in (lock, spin):
+        if ev:
+            wheels, a, b, ratio = ev
+            on = (ch["dist"] >= a) & (ch["dist"] <= b)
+            for w in wheels:
+                ch[w] = np.where(on, ch["speed"] * ratio, ch[w])
+    return ch
+
+
+def test_lockup_in_the_braking_zone():
+    ch = _with_wheels(_lap(), lock=(["wheel_fl"], 400, 420, 0.5))
+    c = corner_metrics(ch, SPLITS)[1]
+    assert c["lockup"] == {"wheels": "FL", "at": 400, "slip": 50, "m": 20}
+    assert c["spin"] is None
+
+
+def test_wheelspin_on_the_way_out():
+    ch = _with_wheels(_lap(), spin=(["wheel_rl", "wheel_rr"], 600, 610, 1.2))
+    c = corner_metrics(ch, SPLITS)[1]
+    assert c["spin"] == {"wheels": "RL RR", "at": 600, "slip": 20, "m": 10}
+    assert c["lockup"] is None
+
+
+def test_a_slip_glitch_shorter_than_3_m_is_ignored():
+    ch = _with_wheels(_lap(), lock=(["wheel_fr"], 410, 411, 0.3))
+    assert corner_metrics(ch, SPLITS)[1]["lockup"] is None
+
+
+def test_lockup_in_a_braking_zone_that_starts_in_the_split_before():
+    ch = _with_wheels(_lap(), lock=(["wheel_fl"], 385, 400, 0.6))
+    splits = [Split("S1", 0, 450, True), Split("C", 450, 800, False), Split("S2", 800, 1000, True)]
+    assert corner_metrics(ch, splits)[1]["lockup"]["at"] == 385
+
+
+def test_no_wheel_channels_no_slip_keys():
+    c = corner_metrics(_lap(), SPLITS)[1]
+    assert "lockup" not in c and "spin" not in c

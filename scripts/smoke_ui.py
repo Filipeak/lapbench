@@ -118,7 +118,9 @@ def demo_checks(dom):
             ("corner dots on the map", len(svg.find_all(cls="corner-dot")) >= 3),
             ("theoretical best shown", "Theoretical best" in dom.find(id="corner-theo").all_text()),
             ("a show / hide chip per chart + G-G, plus All / None", len(dom.find(id="plot-toggles").find_all(tag="button")) == DEMO_CHARTS + 3),
-            ("corner markers button on the map", dom.find(id="marksbtn") is not None)]
+            ("corner markers button on the map", dom.find(id="marksbtn") is not None),
+            ("gain / loss line button on the map", dom.find(id="gainbtn") is not None),
+            ("corner list sorts by time lost or typical gap", len(dom.find(id="corner-list").find_all(tag="th")) == 3)]
 
 
 def csv_checks(dom):

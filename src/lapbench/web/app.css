@@ -150,7 +150,34 @@ table.cl { width: 100%; border-collapse: collapse; }
 .fold:focus-visible { outline: none; } .fold:focus-visible .arrow { outline: 1px solid var(--text-2); outline-offset: 1px; }
 .corners.folded .panel-h { margin-bottom: 0; }
 .map-ctl button#marksbtn { font-size: 13px; }
-.map-ctl button#marksbtn:not(.on) { color: var(--muted); opacity: .6; }
+.map-ctl button#marksbtn:not(.on), .map-ctl button#gainbtn:not(.on) { color: var(--muted); opacity: .6; }
+.map-ctl button#gainbtn.on { color: var(--text); border-color: var(--muted); }
+.gain-legend { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-2);
+  background: #16191ecc; border: 1px solid var(--border-2); border-radius: 8px; padding: 4px 9px; pointer-events: none; }
+.gain-legend i { display: inline-block; width: 64px; height: 6px; border-radius: 3px; }
+.gain-legend .vs { color: var(--muted); margin-left: 4px; }
+
+/* corner list header, slip tags, consistency strip */
+.cl tr.hd th { font-size: 11px; font-weight: 500; color: var(--muted); text-align: right; padding: 0 6px 6px; white-space: nowrap;
+  border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.cl tr.hd th:first-child { text-align: left; }
+.cl th[data-sort] { cursor: pointer; }
+.cl th[data-sort]:hover { color: var(--text-2); }
+.cl th.on { color: var(--text); }
+.cl th.on::after { content: " ↓"; }
+.cl td.typ { color: var(--text-2); width: 1%; padding-left: 14px; }
+.slip { font-size: 10px; padding: 0 6px; border-radius: 999px; margin-left: 6px; border: 1px solid; vertical-align: 1px; }
+.slip.lock { color: #f0a07e; border-color: #5a3424; }
+.slip.spin { color: #e3c06a; border-color: #4d4020; }
+.cc-t td.slipv { color: #f0a07e; }
+.cc-t td.none { color: var(--muted); }
+.cc-cons { margin-top: 14px; }
+.cc-cons .hint { text-align: left; }
+.strip { position: relative; height: 18px; margin: 8px 6px 3px; border-bottom: 1px solid var(--border-2); }
+.strip .dot { position: absolute; bottom: 4px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: #4a505a; }
+.strip .dot.mark { z-index: 1; box-shadow: 0 0 0 2px var(--panel); }
+.strip .med { position: absolute; bottom: -4px; width: 1px; height: 22px; margin-left: -.5px; background: var(--text-2); }
+.strip-ax { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin: 0 6px; }
 
 /* plots */
 .plots .p { border-top: 1px solid var(--row); padding-top: 6px; margin-top: 4px; }

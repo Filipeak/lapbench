@@ -22,6 +22,12 @@ GRID_M = 5.0              # corner detection resamples speed every 5 m ...
 SMOOTH_PTS = 5            # ... and smooths it over 25 m
 MIN_DROP_KMH = 8.0        # a corner slows the car by at least this much ...
 MIN_DROP_FRAC = 0.04      # ... and by at least 4 % of the speed before it
+LOCK_RATIO = 0.80         # a wheel 20 % slower than the car while braking is locking up ...
+SPIN_RATIO = 1.10         # ... and 10 % faster while on the throttle is spinning
+SPIN_THROTTLE = 0.3
+SLIP_MIN_KMH = 30.0       # slip below this speed is ignored (ratios are noisy when slow)
+SLIP_MIN_M = 3.0          # and so is slip shorter than this (single-sample glitches, kerbs)
+WHEELS = (("FL", "wheel_fl"), ("FR", "wheel_fr"), ("RL", "wheel_rl"), ("RR", "wheel_rr"))
 
 
 @dataclass(frozen=True)
@@ -131,15 +137,52 @@ def _first(d, on: np.ndarray, lo: float, hi: float):
     return _num(d[idx[0]], 1) if len(idx) else None
 
 
+def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
+    """(first, last) index of every run of True."""
+    edges = np.diff(np.r_[0, mask.astype(np.int8), 0])
+    return list(zip(np.nonzero(edges == 1)[0], np.nonzero(edges == -1)[0] - 1))
+
+
+def _worst_slip(d, ratios: np.ndarray, names: list[str], mask: np.ndarray, lock: bool):
+    """The worst slip event in `mask` lasting SLIP_MIN_M or more: {wheels, at (m), slip (%), m (length)}."""
+    worst = None
+    for a, b in _runs(mask):
+        length = d[b] - d[a]
+        if length < SLIP_MIN_M:
+            continue
+        seg = ratios[:, a:b + 1]
+        if lock:
+            slip = (1 - seg.min()) * 100
+            wheels = [n for n, r in zip(names, seg) if r.min() < LOCK_RATIO]
+        else:
+            slip = (seg.max() - 1) * 100
+            wheels = [n for n, r in zip(names, seg) if r.max() > SPIN_RATIO]
+        if worst is None or slip > worst["slip"]:
+            worst = {"wheels": " ".join(wheels), "at": _num(d[a], 1), "slip": int(round(slip)), "m": _num(length, 1)}
+    return worst
+
+
 def corner_metrics(ch: dict, splits: list[Split]) -> list[dict | None]:
     """Per split: time (s), entry / min / exit speed (km/h) where entry and exit are at the split's ends,
     where the minimum is, where the braking into it starts and where full throttle comes back after it
-    (m from the line). None for a split the lap does not cover."""
+    (m from the line). With wheel speeds, also the worst lock-up (in the braking zone into the corner and
+    the corner itself) and the worst wheelspin (in the corner), or None. None for a split the lap does not cover."""
     d_all = np.maximum.accumulate(np.asarray(ch["dist"], dtype=float))
     speed = np.asarray(ch["speed"], dtype=float)
     d, t, v = _monotone(ch["dist"], ch["time"], ch["speed"])
     brake = np.nan_to_num(np.asarray(ch["brake"], dtype=float)) if "brake" in ch else None
-    full = np.asarray(ch["throttle"], dtype=float) >= FULL_THROTTLE if "throttle" in ch else None
+    throttle = np.nan_to_num(np.asarray(ch["throttle"], dtype=float)) if "throttle" in ch else None
+    full = throttle >= FULL_THROTTLE if throttle is not None else None
+    present = [(n, k) for n, k in WHEELS if k in ch]
+    names, ratios, locking, spinning = [n for n, _ in present], None, None, None
+    if present:
+        ratios = np.vstack([np.nan_to_num(np.asarray(ch[k], dtype=float) / np.where(speed > 1, speed, np.nan), nan=1.0)
+                            for _, k in present])
+        fast = np.nan_to_num(speed) > SLIP_MIN_KMH
+        if brake is not None:
+            locking = fast & (brake >= BRAKE_ON) & (ratios.min(axis=0) < LOCK_RATIO)
+        if throttle is not None:
+            spinning = fast & (throttle >= SPIN_THROTTLE) & (ratios.max(axis=0) > SPIN_RATIO)
     rows, prev_min_at = [], -np.inf
     for s in splits:
         inside = np.nonzero((d_all >= s.start) & (d_all <= s.end))[0]
@@ -148,15 +191,23 @@ def corner_metrics(ch: dict, splits: list[Split]) -> list[dict | None]:
             continue
         imin = inside[np.nanargmin(speed[inside])] if np.isfinite(speed[inside]).any() else inside[0]
         min_at = float(d_all[imin])
-        rows.append({
+        brake_at = _brake_onset(d_all, brake, min_at, prev_min_at) if brake is not None else None
+        row = {
             "time": _num(np.interp(s.end, d, t) - np.interp(s.start, d, t), 3),
             "entry": _num(np.interp(s.start, d, v), 1),
             "min": _num(speed[imin], 1),
             "min_at": _num(min_at, 1),
             "exit": _num(np.interp(s.end, d, v), 1),
-            "brake_at": _brake_onset(d_all, brake, min_at, prev_min_at) if brake is not None else None,
+            "brake_at": brake_at,
             "full_at": _first(d_all, full, min_at, s.end) if full is not None else None,
-        })
+        }
+        if present:
+            lock_from = min(s.start, brake_at) if brake_at is not None else s.start
+            row["lockup"] = (_worst_slip(d_all, ratios, names, locking & (d_all >= lock_from) & (d_all <= s.end), lock=True)
+                             if locking is not None else None)
+            row["spin"] = (_worst_slip(d_all, ratios, names, spinning & (d_all >= s.start) & (d_all <= s.end), lock=False)
+                           if spinning is not None else None)
+        rows.append(row)
         prev_min_at = min_at
     return rows
 

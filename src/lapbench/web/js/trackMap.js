@@ -1,5 +1,7 @@
 // SVG track map: real edges, racing lines, cursor dots; wheel zoom, drag pan, maximize, hover-to-cursor.
 
+import { GAIN_COLORS } from './gainLine.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 const WHEEL_STEP = 1.18, DOT_PX = 5.5, HOVER_PX = 25, LABEL_PX = 11, CLICK_SLOP_PX = 4;
 
@@ -102,6 +104,7 @@ export function createTrackMap({ wrap, svg, panel, backdrop, maxBtn }, { onHover
   const gTrack = el('g', {}, svg), gLaps = el('g', {}, svg), gCorners = el('g', {}, svg), gDots = el('g', {}, svg);
   let geometry = null, laps = [], dots = [], vb = [0, 0, 1, 1], drag = null, lastIdx = null;
   let corners = [], downAt = null;     // corner markers: [{i, x, z, r (px), color, label, selected}]
+  let gain = null;                     // {id, levels}: that lap drawn in gain / loss colours, the others dimmed
   let showingAll = true;          // whole track in view: refit (not just re-aspect) when the panel resizes
 
   const aspect = () => {
@@ -141,7 +144,11 @@ export function createTrackMap({ wrap, svg, panel, backdrop, maxBtn }, { onHover
   function drawLaps() {
     gLaps.innerHTML = '';
     gDots.innerHTML = '';
-    for (const l of laps) el('polyline', { ...LINE, points: points(l.x, l.z), stroke: l.color, 'stroke-width': 1.6 }, gLaps);
+    const painted = gain && laps.find(l => l.id === gain.id && gain.levels.length === l.x.length);
+    for (const l of laps) {
+      if (l !== painted) el('polyline', { ...LINE, points: points(l.x, l.z), stroke: l.color, 'stroke-width': 1.6, 'stroke-opacity': painted ? 0.3 : 1 }, gLaps);
+    }
+    if (painted) drawGain(painted, gain.levels);
     dots = laps.map(l => el('circle', { fill: l.color, stroke: '#0c0d10', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', cx: l.x[0], cy: l.z[0], visibility: 'hidden' }, gDots));
     setVB(vb, showingAll);
   }
@@ -166,6 +173,18 @@ export function createTrackMap({ wrap, svg, panel, backdrop, maxBtn }, { onHover
                              class: `corner-label${c.strong || c.selected ? ' strong' : ''}` }, gCorners);
       t.textContent = c.label;
     });
+  }
+
+  /** One polyline per run of samples with the same gain level, each joined to the next. */
+  function drawGain(l, levels) {
+    let start = 0;
+    for (let i = 1; i <= l.x.length; i++) {
+      if (i < l.x.length && levels[i] === levels[start]) continue;
+      const end = Math.min(i, l.x.length - 1);
+      el('polyline', { ...LINE, points: points(l.x.slice(start, end + 1), l.z.slice(start, end + 1)),
+                       stroke: GAIN_COLORS[levels[start] + 3], 'stroke-width': 3, 'stroke-linecap': 'round' }, gLaps);
+      start = i;
+    }
   }
 
   function fitAll() { setVB(fitBox(fullBox(), aspect()), true); }
@@ -243,6 +262,8 @@ export function createTrackMap({ wrap, svg, panel, backdrop, maxBtn }, { onHover
         if (show) { dots[k].setAttribute('cx', l.x[i]); dots[k].setAttribute('cy', l.z[i]); }
       });
     },
+    /** Draw one lap in gain / loss colours ({id, levels} from gainLine.js) and dim the rest; null = lap colours. */
+    setGain(g) { gain = g; drawLaps(); if (lastIdx) this.setCursor(lastIdx); },
     /** Corner markers from corners.js markers(); [] removes them. */
     setCorners(list) { corners = list; drawCorners(); },
     fitRange(lo, hi) {

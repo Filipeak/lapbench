@@ -18,13 +18,30 @@ export function pickCornerLap(laps, ticked, refId, chosen) {
 /** Comparing with the reference needs a lap other than the reference; otherwise it is the best of each corner. */
 export const effectiveVs = (vs, lapId, refId) => (vs === 'ref' && lapId && refId && lapId !== refId ? 'ref' : 'best');
 
-/** One row per corner: the lap's metrics, the comparison's, and delta = lap - comparison time (s). */
-export function cornerRows(corners, lapId, vs, refId) {
+/** Per corner, every clean lap's time there (fastest first), the best and the median. */
+export function consistency(corners, laps) {
+  const clean = new Set(laps.filter(l => l.valid && !l.out_lap && !l.in_lap).map(l => l.id));
+  return corners.corners.map((c, i) => {
+    const times = Object.entries(corners.laps)
+      .filter(([id, rows]) => clean.has(id) && rows[i]?.time != null)
+      .map(([lap, rows]) => ({ lap, time: rows[i].time }))
+      .sort((a, b) => a.time - b.time);
+    const n = times.length, mid = n >> 1;
+    const median = !n ? null : n % 2 ? times[mid].time : (times[mid - 1].time + times[mid].time) / 2;
+    return { n, best: times[0]?.time ?? null, median, times };
+  });
+}
+
+/** One row per corner: the lap's metrics, the comparison's, delta = lap - comparison time (s), and
+ *  typical = how far a typical clean lap is from the best there (median - best; needs 2 clean laps). */
+export function cornerRows(corners, lapId, vs, refId, cons = []) {
   return corners.corners.map((c, i) => {
     const lap = corners.laps[lapId]?.[i] ?? null;
     const cmp = (vs === 'ref' ? corners.laps[refId]?.[i] : corners.best[i]) ?? null;
     const delta = lap?.time != null && cmp?.time != null ? lap.time - cmp.time : null;
-    return { ...c, i, lap, cmp, cmpLap: vs === 'ref' ? refId : cmp?.lap ?? null, delta };
+    const k = cons[i];
+    const typical = k && k.n >= 2 ? k.median - k.best : null;
+    return { ...c, i, lap, cmp, cmpLap: vs === 'ref' ? refId : cmp?.lap ?? null, delta, typical, cons: k ?? null };
   });
 }
 
@@ -32,6 +49,18 @@ export function cornerRows(corners, lapId, vs, refId) {
 export function sortByLoss(rows) {
   return [...rows].sort((a, b) => (a.delta == null) - (b.delta == null) || (b.delta ?? 0) - (a.delta ?? 0) || a.i - b.i);
 }
+
+/** Sort by time lost ('loss') or by the typical gap to your best ('typical'), biggest first. */
+export function sortRows(rows, by) {
+  if (by !== 'typical') return sortByLoss(rows);
+  return [...rows].sort((a, b) => (a.typical == null) - (b.typical == null) || (b.typical ?? 0) - (a.typical ?? 0) || a.i - b.i);
+}
+
+/** A slip event as "FR 54 %"; null = measured, none; undefined = the lap has no wheel speeds. */
+export const fmtSlip = ev => (ev === undefined ? '—' : ev === null ? 'none' : `${ev.wheels} ${ev.slip} %`);
+const WHEEL_NAMES = { FL: 'front-left', FR: 'front-right', RL: 'rear-left', RR: 'rear-right' };
+const slipTitle = (ev, what) => `${ev.wheels.split(' ').map(w => WHEEL_NAMES[w] || w).join(' + ')} ${what}: `
+  + `${ev.slip} % slip for ${Math.round(ev.m)} m from ${Math.round(ev.at)} m`;
 
 /** Where the lap brakes (or goes flat out) compared with the comparison: "12 m earlier", "5 m later", "same". */
 export function fmtShift(lapAt, cmpAt) {
@@ -70,13 +99,14 @@ export function cornerModel(s, colorOf, refId) {
   if (!corners.corners.length) return { empty: 'No corners found: this lap has no real braking zones.' };
   const lapId = pickCornerLap(laps, ticked, refId, s.cornerLap);
   const vs = effectiveVs(s.cornerVs, lapId, refId);
-  const rows = cornerRows(corners, lapId, vs, refId);
+  const rows = cornerRows(corners, lapId, vs, refId, consistency(corners, laps));
+  const sortBy = s.cornerSort === 'typical' ? 'typical' : 'loss';
   const meta = id => laps.find(l => l.id === id);
   const multi = new Set(laps.filter(l => ticked.includes(l.id)).map(l => l.session_id)).size > 1;
   const label = id => (meta(id) ? lapLabel(meta(id), multi) : 'lap');
   const bestLap = meta(corners.best_lap);
   return {
-    lapId, vs, refId, rows, sorted: sortByLoss(rows), top: maxLoss(rows), selected: s.corner,
+    lapId, vs, refId, rows, sortBy, sorted: sortRows(rows, sortBy), top: maxLoss(rows), selected: s.corner,
     kind: corners.kind, theoretical: corners.theoretical_best, bestLapMs: bestLap?.lap_time_ms ?? null,
     lapLabel: label(lapId), lapColor: colorOf(lapId),
     cmpLabel: vs === 'ref' ? label(refId) : 'Best', cmpColor: vs === 'ref' ? colorOf(refId) : BEST_COLOR,
@@ -107,17 +137,25 @@ export function cornerTheoHtml(m) {
   return `<span class="hint" title="Your best time in every corner, from any clean lap, added up">Theoretical best</span> <b class="mono">${fmtLapTime(Math.round(m.theoretical * 1000))}</b>${under}`;
 }
 
-/** "Where the time goes": every corner, biggest loss first. */
+/** "Where the time goes": every corner, biggest loss first (or least consistent first), with slip tags. */
 export function cornerListHtml(m) {
   if (m.empty) return `<div class="none">${escapeHtml(m.empty)}</div>`;
   const rows = m.sorted.map(r => {
     const w = r.delta == null ? 0 : Math.min(1, Math.abs(r.delta) / m.top) * 50;
     const bar = `<span class="cbar"><i class="${tone(r.delta)}" style="${r.delta > 0 ? 'left' : 'right'}:50%;width:${w.toFixed(1)}%"></i></span>`;
+    const tags = (r.lap?.lockup ? `<span class="slip lock" title="${escapeHtml(slipTitle(r.lap.lockup, 'lock-up'))}">lock-up</span>` : '')
+      + (r.lap?.spin ? `<span class="slip spin" title="${escapeHtml(slipTitle(r.lap.spin, 'wheelspin'))}">wheelspin</span>` : '');
+    const typical = r.typical == null ? '—' : fmtDelta(r.typical);
     return `<tr class="corner ${r.straight ? 'straight' : ''} ${r.i === m.selected ? 'sel' : ''}" data-i="${r.i}">
-      <td class="cn">${escapeHtml(shortName(r.name))}</td><td class="cb">${bar}</td><td class="num ${tone(r.delta)}">${r.delta == null ? '—' : fmtDelta(r.delta)}</td></tr>`;
+      <td class="cn">${escapeHtml(shortName(r.name))}${tags}</td><td class="cb">${bar}</td>
+      <td class="num ${tone(r.delta)}">${r.delta == null ? '—' : fmtDelta(r.delta)}</td><td class="num typ">${typical}</td></tr>`;
   }).join('');
+  const on = k => (m.sortBy === k ? ' class="on"' : '');
+  const vsName = m.vs === 'ref' ? m.cmpLabel : 'best';
+  const head = `<tr class="hd"><th>Corner</th><th colspan="2" data-sort="loss"${on('loss')} title="Sort by time lost">${escapeHtml(m.lapLabel)} vs ${escapeHtml(vsName)}</th>`
+    + `<th data-sort="typical"${on('typical')} title="How far a typical clean lap is from your best here (median minus best). Click: least consistent first">Typical</th></tr>`;
   const note = m.kind === 'detected' ? '<div class="hint cl-note">No corner names for this track: corners found in your fastest lap.</div>' : '';
-  return `<div class="cl-scroll"><table class="cl">${rows}</table></div>${note}`;
+  return `<div class="cl-scroll"><table class="cl">${head}${rows}</table></div>${note}`;
 }
 
 const intOr = v => (v == null ? '—' : String(Math.round(v)));
@@ -127,6 +165,26 @@ const kmh = (a, b) => {
   return `${d === 0 ? '±' : d > 0 ? '+' : '−'}${Math.abs(d)} km/h`;
 };
 const shift = (lapAt, cmpAt) => (lapAt == null || cmpAt == null ? '' : fmtShift(lapAt, cmpAt));
+
+/** Every clean lap's time in this corner as a dot on one line: best purple, the analysed lap and the reference in their colours. */
+function stripHtml(m, r) {
+  const c = r.cons;
+  if (!c || c.n < 2) return '';
+  const lo = c.times[0].time, hi = c.times.at(-1).time, span = hi - lo || 1;
+  const pos = t => `${((t - lo) / span * 100).toFixed(1)}%`;
+  const colour = lap => (lap === m.lapId ? m.lapColor : m.vs === 'ref' && lap === m.refId ? m.cmpColor
+    : lap === c.times[0].lap ? BEST_COLOR : null);
+  const dots = c.times.map(t => {
+    const col = colour(t.lap);
+    const style = `left:${pos(t.time)}${col ? `;background:${col}` : ''}`;
+    return `<i class="dot${col ? ' mark' : ''}" style="${style}" title="${escapeHtml(m.datedLabel(t.lap))}: ${t.time.toFixed(3)} s"></i>`;
+  }).join('');
+  return `<div class="cc-cons">
+      <div class="hint">Your ${c.n} clean laps here · best ${c.best.toFixed(3)} s · typical ${fmtDelta(c.median - c.best)} s</div>
+      <div class="strip">${dots}<b class="med" style="left:${pos(c.median)}" title="typical (median) ${c.median.toFixed(3)} s"></b></div>
+      <div class="strip-ax mono"><span>${lo.toFixed(3)}</span><span>${hi.toFixed(3)}</span></div>
+    </div>`;
+}
 
 /** The selected corner, the two runs side by side; with none selected, the biggest loss and gain. */
 export function cornerCardHtml(m) {
@@ -143,6 +201,14 @@ export function cornerCardHtml(m) {
   const val = (row, k, dec = 0) => (row?.[k] == null ? '—' : dec ? row[k].toFixed(dec) : intOr(row[k]));
   const tr = (label, k, diff, dec) => `<tr><td class="k">${label}</td><td class="num">${val(cmp, k, dec)}</td><td class="num">${val(lap, k, dec)}</td><td class="d">${diff}</td></tr>`;
   const vsWhat = m.vs === 'ref' ? escapeHtml(m.cmpLabel) : 'your best here';
+  const slipCell = (row, k, what) => {
+    const ev = row?.[k];
+    const cls = ev ? ' slipv' : ev === null ? ' none' : '';
+    const title = ev ? ` title="${escapeHtml(slipTitle(ev, what))}"` : '';
+    return `<td class="num${cls}"${title}>${fmtSlip(row && k in row ? ev : undefined)}</td>`;
+  };
+  const slipRow = (label, k, what) => ((lap && k in lap) || (cmp && k in cmp)
+    ? `<tr><td class="k">${label}</td>${slipCell(cmp, k, what)}${slipCell(lap, k, what)}<td class="d"></td></tr>` : '');
   let setOn = '';
   if (m.vs === 'best' && r.cmpLap) {
     const action = r.cmpLap === m.lapId ? '' : m.ticked.includes(r.cmpLap) ? ' <span class="hint">· in the plots</span>'
@@ -161,5 +227,6 @@ export function cornerCardHtml(m) {
       ${tr('Exit speed', 'exit', kmh(cmp?.exit, lap?.exit))}
       ${tr('Braking at (m)', 'brake_at', shift(lap?.brake_at, cmp?.brake_at))}
       ${tr('Full throttle at (m)', 'full_at', shift(lap?.full_at, cmp?.full_at))}
-    </table>${setOn}`;
+      ${slipRow('Lock-up', 'lockup', 'lock-up')}${slipRow('Wheelspin', 'spin', 'wheelspin')}
+    </table>${setOn}${stripHtml(m, r)}`;
 }
