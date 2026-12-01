@@ -54,6 +54,15 @@ class Frame:
     g_lon: float | None = None   # g, + accelerating, - braking
 
 
+@dataclass(frozen=True)
+class TrackSection:
+    """A named part of the lap (a corner or a straight) as fractions 0..1 of the lap from the line.
+    end < start means the section spans the line."""
+    name: str
+    start: float
+    end: float
+
+
 @dataclass
 class TrackGeometry:
     length: float
@@ -61,6 +70,7 @@ class TrackGeometry:
     left: np.ndarray | None      # (n, 2) or None when the source has no edges
     right: np.ndarray | None
     name: str | None = None
+    sections: tuple[TrackSection, ...] = ()     # named corners; none = the app finds corners from the laps
 
 
 class LiveSource(Protocol):

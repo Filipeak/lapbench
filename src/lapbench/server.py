@@ -9,6 +9,7 @@ import numpy as np
 from flask import Flask, Response, abort, request
 
 from .analysis import compute_delta, tag_laps
+from .corners import best_per_split, corner_metrics, detect_splits, splits_from_sections, value_at
 from .model import LapMeta
 from .sources import geometry_provider, load_plugins, source_name
 from .storage import LapStore
@@ -112,6 +113,52 @@ def create_app(store: LapStore) -> Flask:
         return _json({"id": lap_id,
                       "channels": {k: _series(v, DECIMALS.get(k)) for k, v in ch.items()},
                       "delta": delta})
+
+    corner_cache: dict[tuple, tuple[tuple, dict]] = {}     # track+car -> (its splits, {lap id: rows})
+
+    @app.get("/api/corners")
+    def corners():
+        """Splits of the lap (the track's named corners, else found in the fastest clean lap), every lap's
+        metrics per split, the best clean run of each split and their total (the theoretical best)."""
+        a = request.args
+        source, track, layout = a.get("source", ""), a.get("track", ""), a.get("layout", "")
+        metas = store.list(source=source, track=track, layout=layout, car=a.get("car"))
+        if not metas:
+            abort(404)
+        clean = [m for m in metas if m.valid and not m.out_lap and not m.in_lap]
+        marker_meta = min(clean or metas, key=lambda m: m.lap_time_ms)
+        try:
+            marker = store.load(marker_meta.id).channels
+        except KeyError:
+            abort(404)
+        length = marker_meta.track_length or float(np.max(marker["dist"]))
+        prov = provider_for(source)
+        geom = prov.get(track, layout) if prov else None
+        kind, splits = "sections", splits_from_sections(geom.sections, length) if geom else []
+        if not splits:
+            kind, splits = "detected", detect_splits(marker["dist"], marker["speed"], length)
+        cache_key = (source, track, layout, a.get("car"))
+        cached_splits, rows_cache = corner_cache.get(cache_key, (None, {}))
+        if cached_splits != tuple(splits):
+            rows_cache = {}
+            corner_cache[cache_key] = (tuple(splits), rows_cache)
+        rows = {}
+        for m in metas:
+            if m.id not in rows_cache:
+                try:
+                    rows_cache[m.id] = corner_metrics(marker if m.id == marker_meta.id else store.load(m.id).channels, splits)
+                except KeyError:          # deleted since it was listed
+                    continue
+            rows[m.id] = rows_cache[m.id]
+        best, theoretical = best_per_split(rows, {m.id for m in clean})
+        out = []
+        for s, r in zip(splits, rows.get(marker_meta.id, [])):
+            at = (s.start + s.end) / 2 if s.straight or r is None else r["min_at"]
+            out.append({"name": s.name, "start": round(s.start, 1), "end": round(s.end, 1), "straight": s.straight,
+                        "x": value_at(marker, "x", at), "z": value_at(marker, "z", at)})
+        return _json({"kind": kind if splits else "none", "length": round(length, 1), "corners": out, "laps": rows,
+                      "best": best, "theoretical_best": theoretical,
+                      "best_lap": min(clean, key=lambda m: m.lap_time_ms).id if clean else None})
 
     @app.get("/api/geometry")
     def geometry():

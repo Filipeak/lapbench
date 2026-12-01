@@ -144,3 +144,34 @@ def test_cli_import_never_overwrites_an_earlier_import(tmp_path, monkeypatch):
     monkeypatch.setattr("lapbench.storage.DATA_DIR", tmp_path / "d")
     assert main(["import", str(a)]) == 0 and main(["import", str(b)]) == 0
     assert len(LapStore(tmp_path / "d").list()) == 2
+
+
+def test_corners_endpoint_finds_corners_in_the_laps(client):
+    body = strict(client.get(f"/api/corners?{Q}"))
+    laps = strict(client.get(f"/api/laps?{Q}"))["laps"]
+    n = len(body["corners"])
+    assert body["kind"] == "detected" and n >= 3
+    first, last = body["corners"][0], body["corners"][-1]
+    assert set(first) >= {"name", "start", "end", "straight", "x", "z"} and first["start"] == 0
+    assert last["end"] == pytest.approx(body["length"], abs=0.1)
+    assert set(body["laps"]) == {l["id"] for l in laps} and all(len(r) == n for r in body["laps"].values())
+    best = next(l for l in laps if "best" in l["tags"])
+    assert body["best_lap"] == best["id"] and body["theoretical_best"] <= best["lap_time_ms"] / 1000 + 0.01
+    assert all(b["lap"] in body["laps"] for b in body["best"])
+
+
+def test_corners_endpoint_uses_the_tracks_named_sections(client, monkeypatch):
+    from dataclasses import replace
+
+    from lapbench.sources.base import TrackSection
+
+    real = DemoGeometryProvider.get
+    monkeypatch.setattr(DemoGeometryProvider, "get", lambda self, t, l: replace(
+        real(self, t, l), sections=(TrackSection("A", .1, .3), TrackSection("Back Straight", .5, .8))))
+    body = strict(client.get(f"/api/corners?{Q}"))
+    assert body["kind"] == "sections" and [c["name"] for c in body["corners"]] == ["A", "Back Straight"]
+    assert [c["straight"] for c in body["corners"]] == [False, True]
+
+
+def test_corners_endpoint_404_without_laps(client):
+    assert client.get("/api/corners?source=demo&track=nowhere&layout=&car=x").status_code == 404

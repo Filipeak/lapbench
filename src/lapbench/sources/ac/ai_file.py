@@ -1,4 +1,4 @@
-"""Track geometry from AC's AI line file: content/tracks/<track>/[<layout>/]ai/fast_lane.ai.
+"""Track geometry from AC's AI line file: content/tracks/<track>/[<layout>/]ai/fast_lane.ai (corner names from data/sections.ini).
 
 Format (version 7): header <4i> (version, n, lapTime, sampleCount); n x <4fi> (x, y, z, length, id);
 <i> extra count; n x <18f> where [5] = sideLeft and [6] = sideRight; trailing data ignored.
@@ -15,6 +15,7 @@ import numpy as np
 from ...analysis import track_edges
 from ..base import TrackGeometry
 from . import install
+from .sections import read_sections
 
 log = logging.getLogger(__name__)
 
@@ -88,4 +89,5 @@ class ACGeometryProvider:
             length=float(ai.length[-1]), center=ai.points[:, [0, 2]],
             left=edges[0] if edges else None, right=edges[1] if edges else None,
             name=install.track_name(root, track, layout),
+            sections=read_sections(install.track_dir(root, track, layout) / "data" / "sections.ini"),
         )
