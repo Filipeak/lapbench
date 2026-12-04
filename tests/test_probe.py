@@ -9,8 +9,13 @@ from lapbench.sources.ac.probe import CaptureWriter, capture, read_capture, repl
 
 
 class FakeReader:
+    """Returns the same pages on every read and sets `stop` on the `limit`-th read."""
+
     def __init__(self, pages, stop, limit):
-        self.pages, self.stop, self.limit, self.reads = pages, stop, limit, 0
+        self.pages = pages
+        self.stop = stop
+        self.limit = limit
+        self.reads = 0
 
     def read(self):
         self.reads += 1
@@ -25,30 +30,43 @@ class FakeReader:
 def test_capture_roundtrip(tmp_path):
     stop = threading.Event()
     pages = ac_pages(status=2, completedLaps=3, track="t")
+    reader = FakeReader(pages, stop, 10)
     out = tmp_path / "c.acprobe.gz"
-    n = capture(FakeReader(pages, stop, 10), out, seconds=None, hz=1000, stop=stop)
-    recs = list(read_capture(out))
-    assert n == 10 and len(recs) == 10
-    assert all(r[1:] == pages for r in recs)
-    assert all(b[0] >= a[0] for a, b in zip(recs, recs[1:]))
+
+    written = capture(reader, out, seconds=None, hz=1000, stop=stop)
+    records = list(read_capture(out))
+
+    assert written == 10
+    assert len(records) == 10
+
+    # Each record is (timestamp, physics, graphics, static).
+    assert all(record[1:] == pages for record in records)
+    timestamps = [record[0] for record in records]
+    assert all(later >= earlier for earlier, later in zip(timestamps, timestamps[1:]))
 
 
 def test_replay_feeds_recorder(tmp_path):
     path = tmp_path / "laps.acprobe.gz"
-    with CaptureWriter(path) as w:
+    with CaptureWriter(path) as writer:
         for frame, t in synthetic_frames(laps=1.2, lap_s=61.234):
-            w.write(t, *frame_to_pages(frame))
+            writer.write(t, *frame_to_pages(frame))
+
     laps = []
     replay_capture(path, LapRecorder(laps.append))
-    assert [l.meta.lap_time_ms for l in laps] == [61234]
-    assert laps[0].meta.source == "ac" and laps[0].meta.track == "t"
+
+    assert [lap.meta.lap_time_ms for lap in laps] == [61234]
+    assert laps[0].meta.source == "ac"
+    assert laps[0].meta.track == "t"
 
 
 class FakeSource:
+    """Polls `nones` times with no game running, then returns the frames, then sets `stop`."""
+
     name = "fake"
 
     def __init__(self, frames, stop, nones=5):
-        self.items = [None] * nones + [f for f, _ in frames]
+        no_game = [None] * nones
+        self.items = no_game + [frame for frame, _ in frames]
         self.stop = stop
 
     def poll(self):
@@ -70,13 +88,21 @@ def test_run_recorder_waits_for_game():
         sleeps.append(dt)
         now[0] += dt
 
+    def fake_clock():
+        return now[0]
+
     saved = []
-    src = FakeSource(synthetic_frames(laps=1.2), stop)
-    run_recorder(
-        src, LapRecorder(saved.append), hz=60, stop=stop, sleep=fake_sleep, clock=lambda: now[0]
-    )
-    assert len(saved) == 1 and abs(saved[0].meta.lap_time_ms - 60_000) <= 20
-    assert min(sleeps) >= 0 and sleeps[:5] == [1.0] * 5
+    source = FakeSource(synthetic_frames(laps=1.2), stop)
+    recorder = LapRecorder(saved.append)
+
+    run_recorder(source, recorder, hz=60, stop=stop, sleep=fake_sleep, clock=fake_clock)
+
+    assert len(saved) == 1
+    assert abs(saved[0].meta.lap_time_ms - 60_000) <= 20
+
+    assert min(sleeps) >= 0
+    # While the game is not running the recorder polls once a second.
+    assert sleeps[:5] == [1.0] * 5
 
 
 def test_run_recorder_survives_poll_errors():
@@ -95,25 +121,34 @@ def test_run_recorder_survives_poll_errors():
         def close(self):
             pass
 
+    recorder = LapRecorder(lambda lap: None)
+
     run_recorder(
         Flaky(),
-        LapRecorder(lambda lap: None),
+        recorder,
         hz=60,
         stop=stop,
         sleep=lambda dt: None,
         clock=lambda: 0.0,
     )
+
     assert len(calls) == 3
 
 
 def test_cli_parses_commands():
-    p = build_parser()
-    a = p.parse_args(["ac-probe", "--out", "x.gz", "--seconds", "5"])
-    assert (a.command, a.out, a.seconds) == ("ac-probe", Path("x.gz"), 5.0)
-    a = p.parse_args(["record", "ac"])
-    assert (a.command, a.source) == ("record", "ac")
-    for cmd in (["serve"], ["demo"], ["import", "f.csv"]):
-        assert p.parse_args(cmd).command == cmd[0]
+    parser = build_parser()
+
+    probe_args = parser.parse_args(["ac-probe", "--out", "x.gz", "--seconds", "5"])
+    assert probe_args.command == "ac-probe"
+    assert probe_args.out == Path("x.gz")
+    assert probe_args.seconds == 5.0
+
+    record_args = parser.parse_args(["record", "ac"])
+    assert record_args.command == "record"
+    assert record_args.source == "ac"
+
+    for argv in (["serve"], ["demo"], ["import", "f.csv"]):
+        assert parser.parse_args(argv).command == argv[0]
 
 
 def test_cli_prog_name():

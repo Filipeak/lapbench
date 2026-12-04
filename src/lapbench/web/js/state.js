@@ -2,25 +2,33 @@
 
 export function createState(initial) {
   const value = { ...initial };
+
+  // key -> listeners, in the order they were added
   const listeners = new Map();
+
   return {
     get: () => value,
+
     set(patch) {
-      const changed = Object.keys(patch).filter(k => value[k] !== patch[k]);
+      const changed = Object.keys(patch).filter(key => value[key] !== patch[key]);
       Object.assign(value, patch);
+
+      // a listener on several of the changed keys still runs only once
       const fired = new Set();
-      for (const k of changed)
-        for (const fn of listeners.get(k) || []) {
-          if (!fired.has(fn)) {
-            fired.add(fn);
-            fn(value);
-          }
+      for (const key of changed) {
+        for (const fn of listeners.get(key) || []) {
+          if (fired.has(fn)) continue;
+
+          fired.add(fn);
+          fn(value);
         }
+      }
     },
+
     on(keys, fn) {
-      for (const k of [].concat(keys)) {
-        if (!listeners.has(k)) listeners.set(k, []);
-        listeners.get(k).push(fn);
+      for (const key of [].concat(keys)) {
+        if (!listeners.has(key)) listeners.set(key, []);
+        listeners.get(key).push(fn);
       }
     },
   };

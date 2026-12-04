@@ -1,4 +1,6 @@
-"""Plugin registries. Sources register themselves here; callers never import a source directly.
+"""Plugin registries for telemetry sources.
+
+Sources register themselves here; callers never import a source directly.
 
 A plugin is any module or sub-package inside this package (lapbench/sources/<name>). It is found
 by load_plugins() and registers what it provides with the register_* functions below.
@@ -18,12 +20,6 @@ from .base import FileImporter, LiveSource, TrackGeometryProvider
 
 log = logging.getLogger(__name__)
 
-_LIVE: dict[str, Callable[[], LiveSource]] = {}
-_GEOMETRY: dict[str, Callable[[], TrackGeometryProvider]] = {}
-_IMPORTERS: dict[str, FileImporter] = {}
-_NAMES: dict[str, str] = {}
-_COMMANDS: dict[str, PluginCommand] = {}
-
 
 @dataclass(frozen=True)
 class PluginCommand:
@@ -33,25 +29,32 @@ class PluginCommand:
     run: Callable[[Namespace], int]  # exit code
 
 
+_LIVE: dict[str, Callable[[], LiveSource]] = {}
+_GEOMETRY: dict[str, Callable[[], TrackGeometryProvider]] = {}
+_IMPORTERS: dict[str, FileImporter] = {}
+_NAMES: dict[str, str] = {}
+_COMMANDS: dict[str, PluginCommand] = {}
+
+# Modules in this package that are not plugins.
+_NOT_PLUGINS = {"base"}
+
+
 def register_command(
     name: str,
     help: str,
     configure: Callable[[ArgumentParser], None],
     run: Callable[[Namespace], int],
 ) -> None:
-    """A plugin's own CLI command (e.g. a raw-capture tool), added to `lapbench <name>`."""
+    """Register a plugin's own CLI command (e.g. a raw-capture tool) as `lapbench <name>`."""
     _COMMANDS[name] = PluginCommand(name, help, configure, run)
 
 
 def plugin_commands() -> list[PluginCommand]:
-    return [_COMMANDS[k] for k in sorted(_COMMANDS)]
-
-
-_NOT_PLUGINS = {"base"}
+    return [_COMMANDS[name] for name in sorted(_COMMANDS)]
 
 
 def register_source_info(source_id: str, name: str) -> None:
-    """Human-readable name for a source id, shown in the UI (e.g. "ac" -> "Assetto Corsa")."""
+    """Register the human-readable name the UI shows for a source id ("ac" -> "Assetto Corsa")."""
     _NAMES[source_id] = name
 
 
@@ -60,19 +63,19 @@ def source_name(source_id: str) -> str:
 
 
 def register_live_source(name: str):
-    def deco(factory):
+    def decorator(factory):
         _LIVE[name] = factory
         return factory
 
-    return deco
+    return decorator
 
 
 def register_geometry(source: str):
-    def deco(factory):
+    def decorator(factory):
         _GEOMETRY[source] = factory
         return factory
 
-    return deco
+    return decorator
 
 
 def register_importer(importer: FileImporter) -> FileImporter:
@@ -82,10 +85,11 @@ def register_importer(importer: FileImporter) -> FileImporter:
 
 def live_source(name: str) -> LiveSource:
     if name not in _LIVE:
-        raise ValueError(
-            f"unknown live source {name!r}; known: {', '.join(sorted(_LIVE)) or 'none'}"
-        )
-    return _LIVE[name]()
+        known = ", ".join(sorted(_LIVE)) or "none"
+        raise ValueError(f"unknown live source {name!r}; known: {known}")
+
+    factory = _LIVE[name]
+    return factory()
 
 
 def live_source_names() -> list[str]:
@@ -102,24 +106,31 @@ def geometry_providers() -> list[tuple[str, TrackGeometryProvider]]:
 
 
 def importer_for(path: Path) -> FileImporter:
-    ext = Path(path).suffix.lower()
+    extension = Path(path).suffix.lower()
     for importer in _IMPORTERS.values():
-        if ext in importer.extensions:
+        if extension in importer.extensions:
             return importer
-    raise ValueError(f"no importer for {ext or 'files without an extension'}")
+
+    described = extension or "files without an extension"
+    raise ValueError(f"no importer for {described}")
 
 
 def load_plugins(package: str = __name__) -> list[str]:
     """Import every plugin module in `package`; a broken plugin is logged and skipped."""
-    pkg = importlib.import_module(package)
+    package_module = importlib.import_module(package)
+    modules = sorted(pkgutil.iter_modules(package_module.__path__), key=lambda info: info.name)
+
     loaded = []
-    for info in sorted(pkgutil.iter_modules(pkg.__path__), key=lambda i: i.name):
+    for info in modules:
         if info.name.startswith("_") or info.name in _NOT_PLUGINS:
             continue
+
         try:
             importlib.import_module(f"{package}.{info.name}")
         except Exception:
             log.exception("plugin %s failed to load and is skipped", info.name)
             continue
+
         loaded.append(info.name)
+
     return loaded

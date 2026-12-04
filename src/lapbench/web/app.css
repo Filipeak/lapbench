@@ -1,9 +1,12 @@
+/* Fonts */
+
 @font-face {
   font-family: 'Geist';
   src: url('/fonts/Geist.woff2') format('woff2');
   font-weight: 100 900;
   font-display: swap;
 }
+
 @font-face {
   font-family: 'Geist Mono';
   src: url('/fonts/GeistMono.woff2') format('woff2');
@@ -11,40 +14,61 @@
   font-display: swap;
 }
 
+/* Theme */
+
 :root {
   color-scheme: dark;
+
+  /* surfaces */
   --bg: #0c0d10;
   --panel: #131519;
   --panel-2: #181b20;
+
+  /* borders and table row dividers */
   --border: #23272e;
   --border-2: #2c313a;
   --row: #1b1e23;
+
+  /* text */
   --text: #eceef1;
   --text-2: #a3aab4;
   --muted: #6b7380;
+
+  /* status colours: good = time gained, bad = time lost or an invalid lap */
   --good: #3fbf6f;
   --bad: #e66767;
+
+  /* track map background */
   --map-bg: #0f1114;
-  --top-h: clamp(360px, 38vh, 720px); /* the top row: lap list and map share this height */
+
+  /* sizes: the top row, where the lap list and the map share this height */
+  --top-h: clamp(360px, 38vh, 720px);
 }
+
+/* Base */
+
 * {
   box-sizing: border-box;
 }
+
 html,
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
 }
+
 body {
   font:
     13px/1.4 Geist,
     system-ui,
     sans-serif;
 }
+
 [hidden] {
   display: none !important;
 }
+
 .mono,
 .ro .v,
 td.num {
@@ -52,9 +76,15 @@ td.num {
   font-variant-numeric: tabular-nums;
 }
 
+/* Layout */
+
+/* full window width: wide screens get wider plots and map */
 .app {
   padding: 14px;
-} /* full window width: wide screens get wider plots and map */
+}
+
+/* Top bar */
+
 .top {
   display: flex;
   align-items: center;
@@ -62,15 +92,20 @@ td.num {
   margin-bottom: 12px;
   flex-wrap: wrap;
 }
+
 .brand {
   font-weight: 600;
   font-size: 14px;
   letter-spacing: -0.01em;
   margin-right: 6px;
 }
+
 .spacer {
   flex: 1;
 }
+
+/* Controls: select chips, segmented switches, buttons */
+
 .chip {
   appearance: none;
   padding: 4px 26px 4px 11px;
@@ -90,16 +125,19 @@ td.num {
   background-size: 4px 4px;
   background-repeat: no-repeat;
 }
+
 .chip:focus-visible,
 .btn:focus-visible,
 .seg button:focus-visible {
   outline: 1px solid var(--text-2);
   outline-offset: 1px;
 }
+
 .chip option {
   background: var(--panel-2);
   color: var(--text);
 }
+
 .seg {
   display: inline-flex;
   padding: 2px;
@@ -107,6 +145,7 @@ td.num {
   background: var(--panel-2);
   border: 1px solid var(--border);
 }
+
 .seg button,
 .btn {
   background: none;
@@ -118,31 +157,45 @@ td.num {
   border-radius: 6px;
   cursor: pointer;
 }
+
 .seg button.on {
   background: #262a32;
   color: var(--text);
 }
+
 .btn {
   border: 1px solid var(--border);
   background: var(--panel-2);
 }
+
 .btn:hover,
 .seg button:hover {
   color: var(--text);
 }
 
-/* the lap list and readout never shrink below their content (tags, 4 lap columns); the map gives up the room */
+.seg button:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Panels */
+
+/* The lap list and readout never shrink below their content (tags, 4 lap columns);
+   the map gives up the room. */
 .grid3 {
   display: grid;
   grid-template-columns: minmax(min-content, 0.85fr) minmax(0, 1.3fr) minmax(min-content, 0.75fr);
   gap: 12px;
   margin-bottom: 12px;
 }
+
 @media (max-width: 1000px) {
   .grid3 {
     grid-template-columns: 1fr;
   }
 }
+
 .panel {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -150,6 +203,7 @@ td.num {
   padding: 12px;
   min-width: 0;
 }
+
 .panel-h {
   display: flex;
   align-items: center;
@@ -157,16 +211,20 @@ td.num {
   gap: 8px;
   margin-bottom: 8px;
 }
+
 .panel-t {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-2);
 }
+
 .hint {
   font-size: 11px;
   color: var(--muted);
   text-align: right;
 }
+
+/* Empty state: no laps recorded yet */
 
 .empty {
   max-width: 560px;
@@ -174,15 +232,18 @@ td.num {
   text-align: center;
   padding: 32px;
 }
+
 .empty h1 {
   font-size: 18px;
   font-weight: 600;
   margin: 0 0 10px;
 }
+
 .empty p {
   color: var(--text-2);
   margin: 6px 0;
 }
+
 .empty code {
   font-family: 'Geist Mono', monospace;
   background: var(--panel-2);
@@ -192,21 +253,25 @@ td.num {
   color: var(--text);
 }
 
-/* laps */
+/* Laps panel */
+
 .laps-scroll {
   max-height: var(--top-h);
   overflow: auto;
 }
+
 #laps {
   width: 100%;
   border-collapse: collapse;
 }
+
 #laps th,
 #laps td {
   padding: 6px 6px;
   text-align: left;
   white-space: nowrap;
 }
+
 #laps th {
   font-size: 11px;
   font-weight: 500;
@@ -216,29 +281,37 @@ td.num {
   top: 0;
   background: var(--panel);
 }
+
 #laps td {
   border-bottom: 1px solid var(--row);
 }
+
 #laps tr.lap {
   cursor: pointer;
 }
+
 #laps tr.lap:hover td {
   background: #161a1f;
 }
+
 #laps tr.off td {
   color: var(--muted);
 }
+
 #laps tr.sess td {
   font-size: 11px;
   color: var(--muted);
   padding-top: 10px;
   border-bottom: 1px solid var(--border);
 }
+
 #laps input {
   accent-color: #3987e5;
   margin: 0 4px 0 0;
   vertical-align: -2px;
 }
+
+/* a lap's colour swatch */
 .sw {
   display: inline-block;
   width: 10px;
@@ -246,6 +319,7 @@ td.num {
   border-radius: 3px;
   vertical-align: -1px;
 }
+
 .tag {
   font-size: 10.5px;
   padding: 1px 6px;
@@ -254,24 +328,29 @@ td.num {
   color: var(--text-2);
   margin-left: 3px;
 }
+
 .tag.bad {
   color: var(--bad);
   border-color: #5a2a2a;
 }
+
 .tag.best {
   color: #b7a6ff;
   border-color: #3d3466;
 }
+
 .tag.sbest {
   color: #8fc7ff;
   border-color: #24405f;
 }
+
 .tag.ref {
   color: var(--text);
   border-color: var(--muted);
 }
 
-/* map */
+/* Track map */
+
 .map-wrap {
   position: relative;
   height: var(--top-h);
@@ -280,14 +359,18 @@ td.num {
   overflow: hidden;
   cursor: grab;
 }
+
 .map-wrap.dragging {
   cursor: grabbing;
 }
+
 .map-wrap svg {
   width: 100%;
   height: 100%;
   display: block;
 }
+
+/* the button column: maximize, corner markers, gain line, zoom */
 .map-ctl {
   position: absolute;
   right: 8px;
@@ -296,6 +379,7 @@ td.num {
   flex-direction: column;
   gap: 4px;
 }
+
 .map-ctl button {
   width: 26px;
   height: 26px;
@@ -308,9 +392,27 @@ td.num {
     500 14px Geist,
     sans-serif;
 }
+
 .map-ctl button:hover {
   color: var(--text);
 }
+
+.map-ctl button#marksbtn {
+  font-size: 13px;
+}
+
+.map-ctl button#marksbtn:not(.on),
+.map-ctl button#gainbtn:not(.on) {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.map-ctl button#gainbtn.on {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+/* maximized: the map panel fills the window over a dimmed backdrop */
 #map-panel.max {
   position: fixed;
   inset: 16px;
@@ -319,10 +421,12 @@ td.num {
   display: flex;
   flex-direction: column;
 }
+
 #map-panel.max .map-wrap {
   flex: 1;
   height: auto;
 }
+
 .backdrop {
   display: none;
   position: fixed;
@@ -330,385 +434,13 @@ td.num {
   background: #000a;
   z-index: 49;
 }
+
 .backdrop.on {
   display: block;
 }
 
-/* at-cursor readout */
-.ro {
-  display: grid;
-  grid-template-columns: auto repeat(var(--cols, 2), 1fr);
-  gap: 9px 12px;
-  align-items: baseline;
-}
-.ro .k {
-  font-size: 11.5px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.ro .v {
-  text-align: right;
-  white-space: nowrap;
-}
-.ro .sm {
-  font-size: 11px;
-  letter-spacing: -0.02em;
-}
-.ro .big {
-  font-size: 20px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-.ro .u {
-  font-size: 11px;
-  color: var(--muted);
-  margin-left: 3px;
-}
-.ro .hd {
-  text-align: right;
-  font-size: 11.5px;
-  color: var(--text-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ro .none {
-  grid-column: 1 / -1;
-  color: var(--muted);
-}
-.ro.ro-float {
-  display: none;
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  min-width: 320px;
-  background: #131519ee;
-  border: 1px solid var(--border-2);
-  border-radius: 10px;
-  padding: 10px 12px;
-  backdrop-filter: blur(6px);
-}
-#map-panel.max .ro.ro-float {
-  display: grid;
-}
-.pos {
-  color: var(--bad);
-}
-.neg {
-  color: var(--good);
-}
+/* Track map: the gain / loss legend */
 
-/* corners row: where the time goes (left), the selected corner (right); markers on the map */
-.corners {
-  margin-bottom: 12px;
-}
-.corners .panel-h {
-  justify-content: flex-start;
-  flex-wrap: wrap;
-}
-.cl-ctl {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 8px;
-}
-.seg button:disabled {
-  color: var(--muted);
-  opacity: 0.55;
-  cursor: default;
-}
-.cl-theo {
-  font-size: 12px;
-}
-.cl-theo b {
-  color: #b7a6ff;
-  font-weight: 500;
-}
-.corners-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 24px;
-}
-@media (max-width: 1000px) {
-  .corners-body {
-    grid-template-columns: 1fr;
-  }
-}
-#corner-list .none {
-  color: var(--muted);
-  padding: 6px 0;
-}
-.cl-scroll {
-  max-height: 75vh;
-  overflow: auto;
-  max-width: 680px;
-} /* every corner shows; only very long tracks scroll */
-.cl-note {
-  text-align: left;
-  margin-top: 6px;
-}
-table.cl {
-  width: 100%;
-  border-collapse: collapse;
-}
-.cl td {
-  padding: 3px 6px;
-  border-bottom: 1px solid var(--row);
-  white-space: nowrap;
-}
-.cl td.cn {
-  width: 34%;
-}
-.cl td.num {
-  width: 1%;
-  text-align: right;
-  font-family: 'Geist Mono', ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
-}
-.cl tr.corner {
-  cursor: pointer;
-}
-.cl tr.corner:hover td {
-  background: #161a1f;
-}
-.cl tr.sel td {
-  background: #1a2230;
-}
-.cl tr.straight td.cn {
-  color: var(--muted);
-}
-.cbar {
-  display: block;
-  position: relative;
-  height: 6px;
-  background: #1b1e23;
-  border-radius: 2px;
-}
-.cbar::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -2px;
-  bottom: -2px;
-  width: 1px;
-  background: var(--border-2);
-}
-.cbar i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 2px;
-}
-.cbar i.pos {
-  background: var(--bad);
-}
-.cbar i.neg {
-  background: var(--good);
-}
-.cbar i.flat {
-  background: var(--muted);
-}
-.flat {
-  color: var(--muted);
-}
-.cc {
-  max-width: 620px;
-}
-.cc .sw,
-.cl-ctl .sw {
-  margin-right: 5px;
-}
-.cc-empty {
-  display: grid;
-  gap: 8px;
-  padding-top: 4px;
-  font-size: 13px;
-}
-.cc-empty .hint {
-  text-align: left;
-}
-.cc-h {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-.cc-name {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  margin-bottom: 2px;
-}
-.cc-delta {
-  font-size: 20px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-.cc-t {
-  width: 100%;
-  border-collapse: collapse;
-}
-.cc-t th {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text-2);
-  text-align: right;
-  padding: 0 8px 6px;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--border);
-}
-.cc-t td {
-  padding: 5px 8px;
-  border-bottom: 1px solid var(--row);
-  white-space: nowrap;
-}
-.cc-t td.k {
-  color: var(--text-2);
-  font-size: 12px;
-  padding-left: 0;
-}
-.cc-t td.num {
-  text-align: right;
-  font-family: 'Geist Mono', ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
-}
-.cc-t td.d {
-  text-align: right;
-  color: var(--muted);
-  font-size: 12px;
-  padding-right: 0;
-}
-.cc-set {
-  margin-top: 10px;
-  font-size: 12px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.corner-dot {
-  cursor: pointer;
-}
-.corner-label {
-  fill: #8b929c;
-  font-family: Geist, sans-serif;
-  pointer-events: none;
-  stroke: #0f1114;
-  paint-order: stroke;
-  stroke-linejoin: round;
-}
-.corner-label.strong {
-  fill: #eceef1;
-}
-
-/* show / hide: chart chips, folding the corners row, corner markers on the map */
-.ptog {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 4px 10px 52px;
-}
-.ptog:empty {
-  display: none;
-}
-.ptog button {
-  font: inherit;
-  font-size: 11.5px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  cursor: pointer;
-  background: #262a32;
-  border: 1px solid var(--border-2);
-  color: var(--text);
-}
-.ptog button.off {
-  background: none;
-  border-color: var(--border);
-  color: var(--muted);
-}
-.ptog button:hover {
-  border-color: var(--muted);
-}
-.ptog-set {
-  display: inline-flex;
-  gap: 2px;
-  margin-right: 8px;
-  padding-right: 10px;
-  border-right: 1px solid var(--border);
-}
-.ptog .ptog-set button {
-  background: none;
-  border-color: transparent;
-  color: var(--text-2);
-  padding: 2px 8px;
-}
-.ptog .ptog-set button:hover:not(:disabled) {
-  color: var(--text);
-  border-color: var(--border-2);
-}
-.ptog .ptog-set button:disabled {
-  color: var(--muted);
-  opacity: 0.5;
-  cursor: default;
-}
-.fold {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.fold .arrow {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  border: 1px solid var(--border-2);
-  background: var(--panel-2);
-  color: var(--text-2);
-  font-size: 12px;
-  line-height: 1;
-}
-.fold:hover .arrow,
-.fold:hover .panel-t {
-  color: var(--text);
-}
-.fold:hover .arrow {
-  border-color: var(--muted);
-}
-.fold .arrow svg {
-  transition: transform 0.15s;
-}
-.corners.folded .fold .arrow svg {
-  transform: rotate(-90deg);
-}
-.fold:focus-visible {
-  outline: none;
-}
-.fold:focus-visible .arrow {
-  outline: 1px solid var(--text-2);
-  outline-offset: 1px;
-}
-.corners.folded .panel-h {
-  margin-bottom: 0;
-}
-.map-ctl button#marksbtn {
-  font-size: 13px;
-}
-.map-ctl button#marksbtn:not(.on),
-.map-ctl button#gainbtn:not(.on) {
-  color: var(--muted);
-  opacity: 0.6;
-}
-.map-ctl button#gainbtn.on {
-  color: var(--text);
-  border-color: var(--muted);
-}
 .gain-legend {
   position: absolute;
   left: 10px;
@@ -724,18 +456,252 @@ table.cl {
   padding: 4px 9px;
   pointer-events: none;
 }
+
 .gain-legend i {
   display: inline-block;
   width: 64px;
   height: 6px;
   border-radius: 3px;
 }
+
 .gain-legend .vs {
   color: var(--muted);
   margin-left: 4px;
 }
 
-/* corner list header, slip tags, consistency strip */
+/* Readout: the values at the cursor */
+
+.ro {
+  display: grid;
+  grid-template-columns: auto repeat(var(--cols, 2), 1fr);
+  gap: 9px 12px;
+  align-items: baseline;
+}
+
+.ro .k {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.ro .v {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ro .sm {
+  font-size: 11px;
+  letter-spacing: -0.02em;
+}
+
+.ro .big {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.ro .u {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: 3px;
+}
+
+.ro .hd {
+  text-align: right;
+  font-size: 11.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ro .none {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+/* the copy floating over the maximized map */
+.ro.ro-float {
+  display: none;
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  min-width: 320px;
+  background: #131519ee;
+  border: 1px solid var(--border-2);
+  border-radius: 10px;
+  padding: 10px 12px;
+  backdrop-filter: blur(6px);
+}
+
+#map-panel.max .ro.ro-float {
+  display: grid;
+}
+
+/* a positive delta loses time, a negative one gains it */
+.pos {
+  color: var(--bad);
+}
+
+.neg {
+  color: var(--good);
+}
+
+/* Corners: where the time goes (left), the selected corner (right), markers on the map */
+
+.corners {
+  margin-bottom: 12px;
+}
+
+.corners .panel-h {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+/* Corners: the fold button in the header */
+
+.fold {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fold .arrow {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--border-2);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.fold:hover .arrow,
+.fold:hover .panel-t {
+  color: var(--text);
+}
+
+.fold:hover .arrow {
+  border-color: var(--muted);
+}
+
+.fold .arrow svg {
+  transition: transform 0.15s;
+}
+
+.corners.folded .fold .arrow svg {
+  transform: rotate(-90deg);
+}
+
+.fold:focus-visible {
+  outline: none;
+}
+
+.fold:focus-visible .arrow {
+  outline: 1px solid var(--text-2);
+  outline-offset: 1px;
+}
+
+.corners.folded .panel-h {
+  margin-bottom: 0;
+}
+
+/* Corners: header controls and the theoretical best */
+
+.cl-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+}
+
+.cl-theo {
+  font-size: 12px;
+}
+
+.cl-theo b {
+  color: #b7a6ff;
+  font-weight: 500;
+}
+
+.corners-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+}
+
+@media (max-width: 1000px) {
+  .corners-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Corners: the list */
+
+#corner-list .none {
+  color: var(--muted);
+  padding: 6px 0;
+}
+
+/* every corner shows; only very long tracks scroll */
+.cl-scroll {
+  max-height: 75vh;
+  overflow: auto;
+  max-width: 680px;
+}
+
+.cl-note {
+  text-align: left;
+  margin-top: 6px;
+}
+
+table.cl {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cl td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--row);
+  white-space: nowrap;
+}
+
+.cl td.cn {
+  width: 34%;
+}
+
+.cl td.num {
+  width: 1%;
+  text-align: right;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.cl tr.corner {
+  cursor: pointer;
+}
+
+.cl tr.corner:hover td {
+  background: #161a1f;
+}
+
+.cl tr.sel td {
+  background: #1a2230;
+}
+
+.cl tr.straight td.cn {
+  color: var(--muted);
+}
+
+/* the sortable header row */
 .cl tr.hd th {
   font-size: 11px;
   font-weight: 500;
@@ -749,26 +715,35 @@ table.cl {
   background: var(--panel);
   z-index: 1;
 }
+
 .cl tr.hd th:first-child {
   text-align: left;
 }
+
 .cl th[data-sort] {
   cursor: pointer;
 }
+
 .cl th[data-sort]:hover {
   color: var(--text-2);
 }
+
 .cl th.on {
   color: var(--text);
 }
+
 .cl th.on::after {
   content: ' ↓';
 }
+
+/* the typical gap to your best */
 .cl td.typ {
   color: var(--text-2);
   width: 1%;
   padding-left: 14px;
 }
+
+/* lock-up and wheelspin tags */
 .slip {
   font-size: 10px;
   padding: 0 6px;
@@ -777,32 +752,177 @@ table.cl {
   border: 1px solid;
   vertical-align: 1px;
 }
+
 .slip.lock {
   color: #f0a07e;
   border-color: #5a3424;
 }
+
 .slip.spin {
   color: #e3c06a;
   border-color: #4d4020;
 }
+
+/* Corners: the time bars, centred on zero */
+
+.cbar {
+  display: block;
+  position: relative;
+  height: 6px;
+  background: #1b1e23;
+  border-radius: 2px;
+}
+
+.cbar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--border-2);
+}
+
+.cbar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+}
+
+.cbar i.pos {
+  background: var(--bad);
+}
+
+.cbar i.neg {
+  background: var(--good);
+}
+
+.cbar i.flat {
+  background: var(--muted);
+}
+
+.flat {
+  color: var(--muted);
+}
+
+/* Corners: the card for the selected corner */
+
+.cc {
+  max-width: 620px;
+}
+
+.cc .sw,
+.cl-ctl .sw {
+  margin-right: 5px;
+}
+
+.cc-empty {
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+  font-size: 13px;
+}
+
+.cc-empty .hint {
+  text-align: left;
+}
+
+.cc-h {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.cc-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 2px;
+}
+
+.cc-delta {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+/* the two runs side by side */
+.cc-t {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cc-t th {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-2);
+  text-align: right;
+  padding: 0 8px 6px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.cc-t td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--row);
+  white-space: nowrap;
+}
+
+.cc-t td.k {
+  color: var(--text-2);
+  font-size: 12px;
+  padding-left: 0;
+}
+
+.cc-t td.num {
+  text-align: right;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-t td.d {
+  text-align: right;
+  color: var(--muted);
+  font-size: 12px;
+  padding-right: 0;
+}
+
 .cc-t td.slipv {
   color: #f0a07e;
 }
+
 .cc-t td.none {
   color: var(--muted);
 }
+
+.cc-set {
+  margin-top: 10px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* the consistency strip: one dot per clean lap, a line at the median */
 .cc-cons {
   margin-top: 14px;
 }
+
 .cc-cons .hint {
   text-align: left;
 }
+
 .strip {
   position: relative;
   height: 18px;
   margin: 8px 6px 3px;
   border-bottom: 1px solid var(--border-2);
 }
+
 .strip .dot {
   position: absolute;
   bottom: 4px;
@@ -812,10 +932,12 @@ table.cl {
   border-radius: 50%;
   background: #4a505a;
 }
+
 .strip .dot.mark {
   z-index: 1;
   box-shadow: 0 0 0 2px var(--panel);
 }
+
 .strip .med {
   position: absolute;
   bottom: -4px;
@@ -824,6 +946,7 @@ table.cl {
   margin-left: -0.5px;
   background: var(--text-2);
 }
+
 .strip-ax {
   display: flex;
   justify-content: space-between;
@@ -832,55 +955,147 @@ table.cl {
   margin: 0 6px;
 }
 
-/* plots */
+/* Corners: the markers on the map */
+
+.corner-dot {
+  cursor: pointer;
+}
+
+.corner-label {
+  fill: #8b929c;
+  font-family: Geist, sans-serif;
+  pointer-events: none;
+  stroke: #0f1114;
+  paint-order: stroke;
+  stroke-linejoin: round;
+}
+
+.corner-label.strong {
+  fill: #eceef1;
+}
+
+/* Plots: the show / hide chips */
+
+.ptog {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 4px 10px 52px;
+}
+
+.ptog:empty {
+  display: none;
+}
+
+.ptog button {
+  font: inherit;
+  font-size: 11.5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  background: #262a32;
+  border: 1px solid var(--border-2);
+  color: var(--text);
+}
+
+.ptog button.off {
+  background: none;
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+.ptog button:hover {
+  border-color: var(--muted);
+}
+
+/* the All / None pair */
+.ptog-set {
+  display: inline-flex;
+  gap: 2px;
+  margin-right: 8px;
+  padding-right: 10px;
+  border-right: 1px solid var(--border);
+}
+
+.ptog .ptog-set button {
+  background: none;
+  border-color: transparent;
+  color: var(--text-2);
+  padding: 2px 8px;
+}
+
+.ptog .ptog-set button:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--border-2);
+}
+
+.ptog .ptog-set button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Plots */
+
 .plots .p {
   border-top: 1px solid var(--row);
   padding-top: 6px;
   margin-top: 4px;
 }
+
 .plots .p:first-child {
   border-top: 0;
   margin-top: 0;
   padding-top: 0;
 }
+
+/* a plot's header: name, unit, the values at the cursor */
 .ph {
   display: flex;
   align-items: baseline;
   gap: 8px;
   padding: 0 4px 0 52px;
 }
+
 .ph .n {
   font-size: 12px;
   font-weight: 500;
 }
+
 .ph .unit {
   font-size: 11px;
   color: var(--muted);
 }
+
 .ph .vals {
   margin-left: auto;
   display: flex;
   gap: 14px;
   font-size: 12px;
 }
+
 .ph .vals span {
   display: inline-flex;
   align-items: center;
   gap: 5px;
 }
+
 .ph .vals i {
   display: inline-block;
   width: 8px;
   height: 2px;
   border-radius: 1px;
 }
+
 .ph .vals i[style*='--c'] {
   width: 12px;
   background: var(--c);
 }
+
 .ph .vals i.dash {
   background: repeating-linear-gradient(90deg, var(--c) 0 4px, transparent 4px 7px);
 }
+
 .ph .wheel-pick {
   appearance: none;
   font: inherit;
@@ -892,39 +1107,49 @@ table.cl {
   padding: 1px 8px;
   cursor: pointer;
 }
+
 .ph .wheel-pick option {
   background: var(--panel-2);
   color: var(--text);
 }
+
 .plots .none {
   color: var(--muted);
   padding: 24px;
   text-align: center;
 }
 
-/* G-G circle under the plots, aligned with their plot area */
+/* G-G circle: under the plots, aligned with their plot area */
+
 .gg {
   border-top: 1px solid var(--row);
   padding-top: 6px;
   margin-top: 4px;
 }
+
 .gg-c {
   position: relative;
   width: 360px;
   height: 360px;
   margin: 6px 0 4px 52px;
 }
+
 .gg-c canvas {
   position: absolute;
   left: 0;
   top: 0;
 }
+
+/* uPlot overrides: zoom selection and cursor line */
+
 .u-select {
   background: rgba(57, 135, 229, 0.12);
 }
+
 .u-cursor-x {
   border-right: 1px solid rgba(255, 255, 255, 0.35) !important;
 }
+
 .u-cursor-y {
   display: none;
 }

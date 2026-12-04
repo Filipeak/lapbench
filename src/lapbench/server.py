@@ -17,6 +17,8 @@ from .storage import LapStore
 
 WEB_DIR = Path(__file__).parent / "web"
 MAX_GEOMETRY_POINTS = 1500
+
+# Decimal places each channel is rounded to in API responses; other channels are not rounded.
 DECIMALS = {
     "time": 3,
     "dist": 2,
@@ -35,27 +37,30 @@ DECIMALS = {
 
 
 def _json(obj, status: int = 200) -> Response:
-    return Response(
-        json.dumps(obj, allow_nan=False, separators=(",", ":")),
-        status=status,
-        mimetype="application/json",
-    )
+    body = json.dumps(obj, allow_nan=False, separators=(",", ":"))
+    return Response(body, status=status, mimetype="application/json")
 
 
 def _series(values, decimals: int | None) -> list:
+    """A channel as a JSON-ready list: rounded to `decimals`, with non-finite values as None."""
     arr = np.asarray(values)
     if arr.dtype.kind in "iu":
         return arr.tolist()
+
     arr = arr.astype(float)
     if decimals is not None:
         arr = np.round(arr, decimals)
+
     return [v if math.isfinite(v) else None for v in arr.tolist()]
 
 
 def _xz(points: np.ndarray | None, step: int) -> dict | None:
+    """Every `step`-th point of an (n, 2) x-z array as {"x": [...], "z": [...]}."""
     if points is None:
         return None
-    return {"x": _series(points[::step, 0], 2), "z": _series(points[::step, 1], 2)}
+
+    sampled = points[::step]
+    return {"x": _series(sampled[:, 0], 2), "z": _series(sampled[:, 1], 2)}
 
 
 def _lap_summary(meta: LapMeta, tags: list[str]) -> dict:
@@ -74,38 +79,48 @@ def _lap_summary(meta: LapMeta, tags: list[str]) -> dict:
 
 
 def _tracks(metas: list[LapMeta]) -> list[dict]:
+    """Every track layout with laps, with its cars, most recently driven first."""
     groups: dict[tuple, dict] = {}
-    for m in metas:
-        g = groups.setdefault(
-            (m.source, m.track, m.layout),
-            {
-                "source": m.source,
-                "source_name": source_name(m.source),
-                "track": m.track,
-                "layout": m.layout,
+    for meta in metas:
+        started = meta.session_started.isoformat()
+
+        key = (meta.source, meta.track, meta.layout)
+        if key not in groups:
+            groups[key] = {
+                "source": meta.source,
+                "source_name": source_name(meta.source),
+                "track": meta.track,
+                "layout": meta.layout,
                 "track_name": None,
                 "cars": {},
                 "laps": 0,
-                "last_recorded": m.session_started.isoformat(),
-            },
-        )
-        g["track_name"] = g["track_name"] or m.track_name
-        g["laps"] += 1
-        g["last_recorded"] = max(g["last_recorded"], m.session_started.isoformat())
-        car = g["cars"].setdefault(m.car, {"car": m.car, "car_name": m.car_name, "laps": 0})
-        car["car_name"] = car["car_name"] or m.car_name
+                "last_recorded": started,
+            }
+        group = groups[key]
+        group["track_name"] = group["track_name"] or meta.track_name
+        group["laps"] += 1
+        group["last_recorded"] = max(group["last_recorded"], started)
+
+        cars = group["cars"]
+        if meta.car not in cars:
+            cars[meta.car] = {"car": meta.car, "car_name": meta.car_name, "laps": 0}
+        car = cars[meta.car]
+        car["car_name"] = car["car_name"] or meta.car_name
         car["laps"] += 1
-    out = []
-    for g in groups.values():
-        g["cars"] = sorted(g["cars"].values(), key=lambda c: -c["laps"])
-        out.append(g)
-    return sorted(out, key=lambda g: g["last_recorded"], reverse=True)
+
+    # The car with the most laps first.
+    for group in groups.values():
+        group["cars"] = sorted(group["cars"].values(), key=lambda c: -c["laps"])
+
+    return sorted(groups.values(), key=lambda g: g["last_recorded"], reverse=True)
 
 
 def create_app(store: LapStore) -> Flask:
     load_plugins()
     app = Flask(__name__, static_folder=str(WEB_DIR), static_url_path="")
     app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
+
+    # Geometry providers by source id, created on first use.
     providers: dict[str, object] = {}
 
     def provider_for(source: str):
@@ -123,52 +138,70 @@ def create_app(store: LapStore) -> Flask:
 
     @app.get("/api/laps")
     def laps():
-        a = request.args
+        args = request.args
         metas = store.list(
-            source=a.get("source"), track=a.get("track"), layout=a.get("layout"), car=a.get("car")
+            source=args.get("source"),
+            track=args.get("track"),
+            layout=args.get("layout"),
+            car=args.get("car"),
         )
         tags = tag_laps(metas)
-        sessions, seen = [], set()
-        for m in metas:
-            if m.session_id not in seen:
-                seen.add(m.session_id)
-                sessions.append({"id": m.session_id, "started": m.session_started.isoformat()})
-        return _json({"sessions": sessions, "laps": [_lap_summary(m, tags[m.id]) for m in metas]})
+
+        # Every session once, in the order of its first listed lap.
+        sessions = []
+        seen = set()
+        for meta in metas:
+            if meta.session_id in seen:
+                continue
+            seen.add(meta.session_id)
+            sessions.append({"id": meta.session_id, "started": meta.session_started.isoformat()})
+
+        summaries = [_lap_summary(meta, tags[meta.id]) for meta in metas]
+        return _json({"sessions": sessions, "laps": summaries})
 
     @app.get("/api/laps/<lap_id>/data")
     def lap_data(lap_id: str):
         try:
             lap = store.load(lap_id)
             ref_id = request.args.get("ref")
-            ref = store.load(ref_id) if ref_id and ref_id != lap_id else None
+            ref = None
+            if ref_id and ref_id != lap_id:
+                ref = store.load(ref_id)
         except KeyError:
             abort(404)
+
         ch = lap.channels
         delta = None
         if ref is not None:
-            delta = _series(
-                compute_delta(ch["dist"], ch["time"], ref.channels["dist"], ref.channels["time"]),
-                DECIMALS["delta"],
-            )
-        return _json(
-            {
-                "id": lap_id,
-                "channels": {k: _series(v, DECIMALS.get(k)) for k, v in ch.items()},
-                "delta": delta,
-            }
-        )
+            ref_ch = ref.channels
+            delta_s = compute_delta(ch["dist"], ch["time"], ref_ch["dist"], ref_ch["time"])
+            delta = _series(delta_s, DECIMALS["delta"])
 
-    corner_cache: dict[tuple, tuple[tuple, dict]] = {}  # track+car -> (its splits, {lap id: rows})
+        channels = {name: _series(values, DECIMALS.get(name)) for name, values in ch.items()}
+        return _json({"id": lap_id, "channels": channels, "delta": delta})
+
+    # Per track and car: (the splits the rows were computed for, {lap id: rows}).
+    corner_cache: dict[tuple, tuple[tuple, dict]] = {}
 
     @app.get("/api/corners")
     def corners():
-        """Splits of the lap (the track's named corners, else found in the fastest clean lap), every lap's
-        metrics per split, the best clean run of each split and their total (the theoretical best)."""
-        a = request.args
-        source, track, layout = a.get("source", ""), a.get("track", ""), a.get("layout", "")
-        metas = store.list(source=source, track=track, layout=layout, car=a.get("car"))
+        """Splits of the lap, every lap's metrics per split, and the best of each split.
+
+        The splits are the track's named corners, or else are found in the fastest clean lap. The
+        best clean runs of all splits add up to the theoretical best.
+        """
+        args = request.args
+        source = args.get("source", "")
+        track = args.get("track", "")
+        layout = args.get("layout", "")
+        car = args.get("car")
+
+        metas = store.list(source=source, track=track, layout=layout, car=car)
         if not metas:
             abort(404)
+
+        # The fastest clean lap (else the fastest lap) places the corners on the map, and finds
+        # them when the track has no named sections.
         clean = [m for m in metas if m.valid and not m.out_lap and not m.in_lap]
         marker_meta = min(clean or metas, key=lambda m: m.lap_time_ms)
         try:
@@ -176,67 +209,92 @@ def create_app(store: LapStore) -> Flask:
         except KeyError:
             abort(404)
         length = marker_meta.track_length or float(np.max(marker["dist"]))
-        prov = provider_for(source)
-        geom = prov.get(track, layout) if prov else None
-        kind, splits = "sections", splits_from_sections(geom.sections, length) if geom else []
+
+        provider = provider_for(source)
+        track_geometry = provider.get(track, layout) if provider else None
+
+        kind = "sections"
+        splits = splits_from_sections(track_geometry.sections, length) if track_geometry else []
         if not splits:
-            kind, splits = "detected", detect_splits(marker["dist"], marker["speed"], length)
-        cache_key = (source, track, layout, a.get("car"))
+            kind = "detected"
+            splits = detect_splits(marker["dist"], marker["speed"], length)
+
+        # Metrics are cached per lap until the splits change.
+        cache_key = (source, track, layout, car)
         cached_splits, rows_cache = corner_cache.get(cache_key, (None, {}))
         if cached_splits != tuple(splits):
             rows_cache = {}
             corner_cache[cache_key] = (tuple(splits), rows_cache)
+
         rows = {}
-        for m in metas:
-            if m.id not in rows_cache:
+        for meta in metas:
+            if meta.id not in rows_cache:
                 try:
-                    rows_cache[m.id] = corner_metrics(
-                        marker if m.id == marker_meta.id else store.load(m.id).channels, splits
-                    )
-                except KeyError:  # deleted since it was listed
+                    if meta.id == marker_meta.id:
+                        channels = marker
+                    else:
+                        channels = store.load(meta.id).channels
+                    rows_cache[meta.id] = corner_metrics(channels, splits)
+                except KeyError:
+                    # Deleted since it was listed.
                     continue
-            rows[m.id] = rows_cache[m.id]
-        best, theoretical = best_per_split(rows, {m.id for m in clean})
-        out = []
-        for s, r in zip(splits, rows.get(marker_meta.id, [])):
-            at = (s.start + s.end) / 2 if s.straight or r is None else r["min_at"]
-            out.append(
+
+            rows[meta.id] = rows_cache[meta.id]
+
+        clean_ids = {m.id for m in clean}
+        best, theoretical = best_per_split(rows, clean_ids)
+
+        # Each corner is marked on the map at its slowest point, a straight at its middle.
+        markers = []
+        for split, row in zip(splits, rows.get(marker_meta.id, [])):
+            if split.straight or row is None:
+                at = (split.start + split.end) / 2
+            else:
+                at = row["min_at"]
+
+            markers.append(
                 {
-                    "name": s.name,
-                    "start": round(s.start, 1),
-                    "end": round(s.end, 1),
-                    "straight": s.straight,
+                    "name": split.name,
+                    "start": round(split.start, 1),
+                    "end": round(split.end, 1),
+                    "straight": split.straight,
                     "x": value_at(marker, "x", at),
                     "z": value_at(marker, "z", at),
                 }
             )
+
+        best_lap = min(clean, key=lambda m: m.lap_time_ms).id if clean else None
         return _json(
             {
                 "kind": kind if splits else "none",
                 "length": round(length, 1),
-                "corners": out,
+                "corners": markers,
                 "laps": rows,
                 "best": best,
                 "theoretical_best": theoretical,
-                "best_lap": min(clean, key=lambda m: m.lap_time_ms).id if clean else None,
+                "best_lap": best_lap,
             }
         )
 
     @app.get("/api/geometry")
     def geometry():
-        a = request.args
-        prov = provider_for(a.get("source", ""))
-        geom = prov.get(a.get("track", ""), a.get("layout", "")) if prov else None
-        if geom is None:
+        args = request.args
+        provider = provider_for(args.get("source", ""))
+        track_geometry = None
+        if provider:
+            track_geometry = provider.get(args.get("track", ""), args.get("layout", ""))
+        if track_geometry is None:
             abort(404)
-        step = max(1, math.ceil(len(geom.center) / MAX_GEOMETRY_POINTS))
+
+        # Send at most MAX_GEOMETRY_POINTS points per line, however long the track.
+        step = max(1, math.ceil(len(track_geometry.center) / MAX_GEOMETRY_POINTS))
         return _json(
             {
-                "length": geom.length,
-                "name": geom.name,
-                "center": _xz(geom.center, step),
-                "left": _xz(geom.left, step),
-                "right": _xz(geom.right, step),
+                "length": track_geometry.length,
+                "name": track_geometry.name,
+                "center": _xz(track_geometry.center, step),
+                "left": _xz(track_geometry.left, step),
+                "right": _xz(track_geometry.right, step),
             }
         )
 

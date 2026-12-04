@@ -6,7 +6,13 @@ import ctypes
 import mmap
 from ctypes import c_float, c_int32, c_wchar
 
-AC_OFF, AC_REPLAY, AC_LIVE, AC_PAUSE = 0, 1, 2, 3
+# Values of SPageFileGraphic.status.
+AC_OFF = 0
+AC_REPLAY = 1
+AC_LIVE = 2
+AC_PAUSE = 3
+
+# SPageFileGraphic.session -> session type.
 SESSION_TYPES = {
     -1: "unknown",
     0: "practice",
@@ -17,7 +23,10 @@ SESSION_TYPES = {
     5: "drift",
     6: "drag",
 }
+
+# Mapping names of the physics, graphics and static pages.
 TAGS = ("Local\\acpmf_physics", "Local\\acpmf_graphics", "Local\\acpmf_static")
+
 # A whole page: if we create a mapping before AC starts, it must not be smaller than AC's own.
 MAP_SIZE = 4096
 
@@ -131,21 +140,30 @@ class SPageFileStatic(ctypes.Structure):
     ]
 
 
+# In the same order as TAGS.
 PAGE_STRUCTS = (SPageFilePhysics, SPageFileGraphic, SPageFileStatic)
 
 
 class SharedMemoryReader:
-    """Read-only view of the three AC pages. Mappings open lazily on the first read."""
+    """Read-only view of the three AC pages.
+
+    The mappings open lazily, on the first read.
+    """
 
     def __init__(self):
         self._maps: list[mmap.mmap] | None = None
 
     def read(self) -> tuple[bytes, bytes, bytes]:
+        """The current bytes of the physics, graphics and static pages."""
         if self._maps is None:
             self._maps = [mmap.mmap(-1, MAP_SIZE, tag) for tag in TAGS]
-        return tuple(m[: ctypes.sizeof(s)] for m, s in zip(self._maps, PAGE_STRUCTS))
+
+        pages = []
+        for page_map, page_struct in zip(self._maps, PAGE_STRUCTS):
+            pages.append(page_map[: ctypes.sizeof(page_struct)])
+        return tuple(pages)
 
     def close(self) -> None:
-        for m in self._maps or ():
-            m.close()
+        for page_map in self._maps or ():
+            page_map.close()
         self._maps = None

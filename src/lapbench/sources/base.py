@@ -25,13 +25,10 @@ class SessionKey:
     def same_session(self, other: SessionKey | None) -> bool:
         if other is None:
             return False
-        return (self.source, self.track, self.layout, self.car, self.session_type) == (
-            other.source,
-            other.track,
-            other.layout,
-            other.car,
-            other.session_type,
-        )
+
+        mine = (self.source, self.track, self.layout, self.car, self.session_type)
+        theirs = (other.source, other.track, other.layout, other.car, other.session_type)
+        return mine == theirs
 
 
 @dataclass(frozen=True)
@@ -49,7 +46,8 @@ class Frame:
     speed: float  # km/h
     x: float  # metres, same frame as the track geometry
     z: float
-    # optional: None = this source does not provide it
+
+    # Optional: None means this source does not provide it.
     y: float | None = None
     throttle: float | None = None
     brake: float | None = None
@@ -63,8 +61,11 @@ class Frame:
 
 @dataclass(frozen=True)
 class TrackSection:
-    """A named part of the lap (a corner or a straight) as fractions 0..1 of the lap from the line.
-    end < start means the section spans the line."""
+    """A named part of the lap (a corner or a straight).
+
+    start and end are fractions 0..1 of the lap from the line. end < start means the section spans
+    the line.
+    """
 
     name: str
     start: float
@@ -78,9 +79,8 @@ class TrackGeometry:
     left: np.ndarray | None  # (n, 2) or None when the source has no edges
     right: np.ndarray | None
     name: str | None = None
-    sections: tuple[
-        TrackSection, ...
-    ] = ()  # named corners; none = the app finds corners from the laps
+    # Named corners. Empty means the app finds the corners from the laps.
+    sections: tuple[TrackSection, ...] = ()
 
 
 class LiveSource(Protocol):

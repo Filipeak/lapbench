@@ -1,4 +1,6 @@
-"""Raw AC shared-memory capture ("probe") and replay, for checking the mapping against the real game.
+"""Raw AC shared-memory capture ("probe") and replay.
+
+Used to check the mapping against the real game.
 
 File format: a gzip stream of records, each `<dIII` (t, len physics, len graphics, len static)
 followed by the three page blobs. t is seconds since the capture started.
@@ -33,7 +35,8 @@ class CaptureWriter:
         return self
 
     def write(self, t: float, phys: bytes, graph: bytes, static: bytes) -> None:
-        self._fh.write(_HEADER.pack(t, len(phys), len(graph), len(static)) + phys + graph + static)
+        header = _HEADER.pack(t, len(phys), len(graph), len(static))
+        self._fh.write(header + phys + graph + static)
         self.count += 1
 
     def __exit__(self, *exc) -> None:
@@ -43,30 +46,47 @@ class CaptureWriter:
 def capture(
     reader, out: Path, seconds: float | None, hz: float = 60.0, stop: threading.Event | None = None
 ) -> int:
+    """Write `reader`'s pages to `out` at `hz` until `seconds` pass or `stop` is set.
+
+    Returns the number of records written.
+    """
     stop = stop or threading.Event()
-    t0 = time.perf_counter()
-    next_tick = t0
-    with CaptureWriter(out) as w:
+    started = time.perf_counter()
+    next_tick = started
+
+    with CaptureWriter(out) as writer:
         while not stop.is_set():
             now = time.perf_counter()
-            if seconds is not None and now - t0 >= seconds:
+            elapsed = now - started
+            if seconds is not None and elapsed >= seconds:
                 break
-            w.write(now - t0, *reader.read())
+
+            writer.write(elapsed, *reader.read())
+
+            # Hold a steady rate, but don't try to catch up after falling behind.
             next_tick = max(next_tick + 1 / hz, now)
             stop.wait(max(0.0, next_tick - time.perf_counter()))
-    return w.count
+
+    return writer.count
 
 
 def read_capture(path: Path) -> Iterator[tuple[float, bytes, bytes, bytes]]:
     with gzip.open(path, "rb") as fh:
         while header := fh.read(_HEADER.size):
+            # A short read is a truncated tail: the capture was killed mid-write.
             if len(header) < _HEADER.size:
-                return  # truncated tail (capture killed mid-write)
-            t, lp, lg, ls = _HEADER.unpack(header)
-            blob = fh.read(lp + lg + ls)
-            if len(blob) < lp + lg + ls:
                 return
-            yield t, blob[:lp], blob[lp : lp + lg], blob[lp + lg :]
+
+            t, phys_size, graph_size, static_size = _HEADER.unpack(header)
+            record_size = phys_size + graph_size + static_size
+            blob = fh.read(record_size)
+            if len(blob) < record_size:
+                return
+
+            phys = blob[:phys_size]
+            graph = blob[phys_size : phys_size + graph_size]
+            static = blob[phys_size + graph_size :]
+            yield t, phys, graph, static
 
 
 def replay_capture(path: Path, recorder: LapRecorder) -> None:
@@ -88,6 +108,7 @@ def run_command(args) -> int:
     stop = threading.Event()
     reader = SharedMemoryReader()
     print(f"capturing Assetto Corsa shared memory to {args.out} (Ctrl+C to stop)", flush=True)
+
     count = 0
     try:
         count = capture(reader, args.out, args.seconds, hz=SAMPLE_HZ, stop=stop)
@@ -95,5 +116,7 @@ def run_command(args) -> int:
         stop.set()
     finally:
         reader.close()
-    print(f"done{f': {count} records' if count else ''}", flush=True)
+
+    summary = f": {count} records" if count else ""
+    print(f"done{summary}", flush=True)
     return 0

@@ -2,73 +2,124 @@
 
 import { escapeHtml, fmtDelta, fmtSessionHeader } from './util.js';
 
+// below this car speed (km/h) wheel slip is not shown: dividing by a near-zero speed is noise
 const SLIP_MIN_KMH = 10;
-const slip = (lap, key, i) => {
-  const w = lap.ch[key]?.[i],
-    v = lap.ch.speed?.[i];
-  return w == null || v == null || v < SLIP_MIN_KMH ? '\u2014' : (w / v).toFixed(2);
-};
-const slipPair = (lap, a, b, i) => `<span class="sm">${slip(lap, a, i)}/${slip(lap, b, i)}</span>`;
-const hasWheels = lap => ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'].some(k => k in lap.ch);
+const WHEELS = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'];
 
-const fmtGear = g => (g < 0 ? 'R' : g === 0 ? 'N' : String(g));
+const hasWheels = lap => WHEELS.some(key => key in lap.ch);
 
-export function fmtCursorX(x, mode) {
-  if (mode === 'dist') return `${Math.round(x)} m`;
-  const m = Math.floor(x / 60);
-  return `${m}:${(x - m * 60).toFixed(1).padStart(4, '0')}`;
+/** Wheel speed over car speed at sample i, or a dash when either is missing or the car is slow. */
+function slip(lap, wheelKey, i) {
+  const wheelSpeed = lap.ch[wheelKey]?.[i];
+  const carSpeed = lap.ch.speed?.[i];
+  if (wheelSpeed == null || carSpeed == null || carSpeed < SLIP_MIN_KMH) return '—';
+
+  return (wheelSpeed / carSpeed).toFixed(2);
 }
 
+/** Slip of a pair of wheels as "left/right", or a dash for a lap without wheel speeds. */
+function slipPairHtml(lap, leftKey, rightKey, i) {
+  if (!hasWheels(lap)) return '—';
+
+  const left = slip(lap, leftKey, i);
+  const right = slip(lap, rightKey, i);
+  return `<span class="sm">${left}/${right}</span>`;
+}
+
+function fmtGear(gear) {
+  if (gear < 0) return 'R';
+  if (gear === 0) return 'N';
+  return String(gear);
+}
+
+/** A value with an optional unit after it; `big` for the large figures. */
+function num(value, unit, big) {
+  const cls = big ? 'big' : '';
+  const unitHtml = unit ? `<span class="u">${unit}</span>` : '';
+  return `<span class="${cls}">${value}</span>${unitHtml}`;
+}
+
+const percent = fraction => num(Math.round(fraction * 100), '%');
+
+/** The lap's delta to the reference at sample i, coloured by sign; "ref" for the reference. */
+function deltaHtml(lap, i) {
+  if (lap.isRef) return '<span class="u">ref</span>';
+
+  const delta = lap.delta ? lap.delta[i] : null;
+  if (delta == null) return '—';
+
+  const cls = delta > 0 ? 'pos' : 'neg';
+  return `<span class="${cls}">${fmtDelta(delta)}</span><span class="u">s</span>`;
+}
+
+/** A lap's column header: its colour swatch and name. */
+function lapHeaderHtml(lap, withDate) {
+  const swatch = `<span class="sw" style="background:${lap.color}"></span>`;
+  const name = escapeHtml(lapLabel(lap.meta, withDate));
+  return `<span class="hd">${swatch} ${name}</span>`;
+}
+
+/** The cursor position: whole metres in Distance mode, "m:ss.s" in Time mode. */
+export function fmtCursorX(x, mode) {
+  if (mode === 'dist') return `${Math.round(x)} m`;
+
+  const minutes = Math.floor(x / 60);
+  const seconds = (x - minutes * 60).toFixed(1).padStart(4, '0');
+  return `${minutes}:${seconds}`;
+}
+
+/** "Lap 7", or with withDate "Lap 7 · 4 Dec" (the session's date) to tell sessions apart. */
 export function lapLabel(lap, withDate) {
-  return withDate
-    ? `Lap ${lap.lap_number} · ${fmtSessionHeader(lap.session_started).split(' · ')[0]}`
-    : `Lap ${lap.lap_number}`;
+  const label = `Lap ${lap.lap_number}`;
+  if (!withDate) return label;
+
+  const sessionHeader = fmtSessionHeader(lap.session_started);
+  const date = sessionHeader.split(' · ')[0];
+  return `${label} · ${date}`;
 }
 
 /** plotted: from plots.laps(); idx: {lapId: sample index} or null when there is no cursor. */
 export function readoutHtml(plotted, idx) {
   if (!plotted.length) return '<span class="none">Tick a lap to read its values.</span>';
   if (!idx) return '<span class="none">Hover the plots or the map to read exact values.</span>';
-  const multi = new Set(plotted.map(l => l.meta.session_id)).size > 1;
-  const cell = (l, html) => `<span class="v">${html}</span>`;
-  const has = k => plotted.some(l => k in l.ch);
-  const row = (label, fn, k) =>
-    k && !has(k)
-      ? ''
-      : `<span class="k">${label}</span>` +
-        plotted.map(l => cell(l, k && !(k in l.ch) ? '—' : fn(l, idx[l.id]))).join('');
-  const num = (v, unit, big) =>
-    `<span class="${big ? 'big' : ''}">${v}</span>${unit ? `<span class="u">${unit}</span>` : ''}`;
-  return (
-    `<span></span>` +
-    plotted
-      .map(
-        l =>
-          `<span class="hd"><span class="sw" style="background:${l.color}"></span> ${escapeHtml(lapLabel(l.meta, multi))}</span>`,
-      )
-      .join('') +
-    row('Speed', (l, i) => num(Math.round(l.ch.speed[i]), 'km/h', true), 'speed') +
-    row('Gear', (l, i) => num(fmtGear(l.ch.gear[i]), '', true), 'gear') +
-    row('Throttle', (l, i) => num(Math.round(l.ch.throttle[i] * 100), '%'), 'throttle') +
-    row('Brake', (l, i) => num(Math.round(l.ch.brake[i] * 100), '%'), 'brake') +
-    row('Steering', (l, i) => num(Math.round(l.ch.steer[i] * 100), '%'), 'steer') +
-    row('RPM', (l, i) => num(Math.round(l.ch.rpm[i]), ''), 'rpm') +
-    (plotted.some(hasWheels)
-      ? row('Slip front', (l, i) =>
-          hasWheels(l) ? slipPair(l, 'wheel_fl', 'wheel_fr', i) : '\u2014',
-        ) +
-        row('Slip rear', (l, i) =>
-          hasWheels(l) ? slipPair(l, 'wheel_rl', 'wheel_rr', i) : '\u2014',
-        )
-      : '') +
-    row('Delta', (l, i) => {
-      if (l.isRef) return '<span class="u">ref</span>';
-      const d = l.delta ? l.delta[i] : null;
-      return d == null
-        ? '—'
-        : `<span class="${d > 0 ? 'pos' : 'neg'}">${fmtDelta(d)}</span><span class="u">s</span>`;
-    })
-  );
+
+  // laps from more than one session are told apart by their date
+  const withDate = new Set(plotted.map(lap => lap.meta.session_id)).size > 1;
+
+  /**
+   * A label, then cellHtml(lap, sample index) for each lap. With a channel `key`, the row is left
+   * out when no lap has that channel, and a lap without it shows a dash.
+   */
+  function row(label, cellHtml, key) {
+    if (key && !plotted.some(lap => key in lap.ch)) return '';
+
+    const cells = plotted.map(lap => {
+      const html = key && !(key in lap.ch) ? '—' : cellHtml(lap, idx[lap.id]);
+      return `<span class="v">${html}</span>`;
+    });
+    return `<span class="k">${label}</span>` + cells.join('');
+  }
+
+  // an empty cell above the row labels, then a header per lap
+  const headers = '<span></span>' + plotted.map(lap => lapHeaderHtml(lap, withDate)).join('');
+
+  const rows = [
+    headers,
+    row('Speed', (lap, i) => num(Math.round(lap.ch.speed[i]), 'km/h', true), 'speed'),
+    row('Gear', (lap, i) => num(fmtGear(lap.ch.gear[i]), '', true), 'gear'),
+    row('Throttle', (lap, i) => percent(lap.ch.throttle[i]), 'throttle'),
+    row('Brake', (lap, i) => percent(lap.ch.brake[i]), 'brake'),
+    row('Steering', (lap, i) => percent(lap.ch.steer[i]), 'steer'),
+    row('RPM', (lap, i) => num(Math.round(lap.ch.rpm[i]), ''), 'rpm'),
+  ];
+
+  if (plotted.some(hasWheels)) {
+    rows.push(row('Slip front', (lap, i) => slipPairHtml(lap, 'wheel_fl', 'wheel_fr', i)));
+    rows.push(row('Slip rear', (lap, i) => slipPairHtml(lap, 'wheel_rl', 'wheel_rr', i)));
+  }
+
+  rows.push(row('Delta', deltaHtml));
+  return rows.join('');
 }
 
 export function renderReadout(els, plotted, idx) {

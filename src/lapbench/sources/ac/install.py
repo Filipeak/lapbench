@@ -16,26 +16,31 @@ def _steam_path() -> Path | None:
         import winreg
 
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as key:
-            return Path(winreg.QueryValueEx(key, "SteamPath")[0])
+            steam_path, _value_type = winreg.QueryValueEx(key, "SteamPath")
+            return Path(steam_path)
     except (ImportError, OSError):
         return None
 
 
 def find_ac_root() -> Path | None:
+    """The AC install folder in any of the Steam libraries; None if it isn't found."""
     steam = _steam_path()
     if steam is None:
         return None
+
     libraries = [steam]
     vdf = steam / "steamapps" / "libraryfolders.vdf"
     if vdf.exists():
         text = vdf.read_text(encoding="utf-8", errors="ignore")
-        libraries += [
-            Path(p.replace("\\\\", "\\")) for p in re.findall(r'"path"\s+"([^"]+)"', text)
-        ]
-    for lib in libraries:
-        candidate = lib / "steamapps" / "common" / "assettocorsa"
+        # Each library appears as "path"  "D:\\Games\\Steam", with its backslashes escaped.
+        for escaped_path in re.findall(r'"path"\s+"([^"]+)"', text):
+            libraries.append(Path(escaped_path.replace("\\\\", "\\")))
+
+    for library in libraries:
+        candidate = library / "steamapps" / "common" / "assettocorsa"
         if candidate.is_dir():
             return candidate
+
     return None
 
 
@@ -45,18 +50,30 @@ def track_dir(root: Path, track: str, layout: str) -> Path:
 
 
 def _ui_name(path: Path) -> str | None:
+    """The "name" from one of AC's ui JSON files; None if missing, unreadable or blank."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8-sig", errors="ignore"), strict=False)
+        text = path.read_text(encoding="utf-8-sig", errors="ignore")
+        # strict=False accepts raw newlines and tabs inside strings, which these files often have.
+        data = json.loads(text, strict=False)
     except (OSError, ValueError):
         return None
-    name = data.get("name") if isinstance(data, dict) else None
-    return name.strip() if isinstance(name, str) and name.strip() else None
+
+    if not isinstance(data, dict):
+        return None
+
+    name = data.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return None
+    return name.strip()
 
 
 def track_name(root: Path, track: str, layout: str) -> str | None:
-    ui = Path(root) / "content" / "tracks" / track / "ui"
-    return _ui_name((ui / layout if layout else ui) / "ui_track.json")
+    ui_folder = Path(root) / "content" / "tracks" / track / "ui"
+    if layout:
+        ui_folder = ui_folder / layout
+    return _ui_name(ui_folder / "ui_track.json")
 
 
 def car_name(root: Path, car: str) -> str | None:
-    return _ui_name(Path(root) / "content" / "cars" / car / "ui" / "ui_car.json")
+    ui_folder = Path(root) / "content" / "cars" / car / "ui"
+    return _ui_name(ui_folder / "ui_car.json")

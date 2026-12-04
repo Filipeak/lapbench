@@ -1,5 +1,8 @@
-"""Assetto Corsa plugin: live shared-memory source, track geometry from AI line files, and the
-`lapbench ac-probe` raw-capture command. Its constants (install folder, sample rate) live in install.py / live.py.
+"""Assetto Corsa plugin.
+
+Provides the live shared-memory source, track geometry from AI line files, and the
+`lapbench ac-probe` raw-capture command. Its constants (install folder, sample rate) live in
+install.py and live.py.
 """
 
 from .. import register_command, register_geometry, register_live_source, register_source_info

@@ -1,51 +1,74 @@
-// G-G circle: sideways against forward/back G for every plotted lap; follows the plots' cursor and zoom.
+// G-G circle: sideways against forward/back G for every plotted lap; follows the plots' cursor
+// and zoom.
 
-const SIZE = 360,
-  PAD = 24;
-const C = SIZE / 2,
-  R = SIZE / 2 - PAD;
-const RING = 'rgba(255,255,255,0.07)',
-  AXIS = 'rgba(255,255,255,0.14)',
-  LABEL = '#6b7380',
-  HALO = '#131519';
+// canvas size and the gap around the outer ring, in CSS px
+const SIZE = 360;
+const PAD = 24;
+
+// centre and outer ring radius
+const C = SIZE / 2;
+const R = SIZE / 2 - PAD;
+
+const RING = 'rgba(255,255,255,0.07)';
+const AXIS = 'rgba(255,255,255,0.14)';
+const LABEL = '#6b7380';
+const HALO = '#131519';
 const FONT = '10px "Geist Mono", ui-monospace, monospace';
 
 // ---- pure helpers ----
 
 export const hasG = lap => 'g_lat' in lap.ch && 'g_lon' in lap.ch;
 
-/** Outer ring in whole g: the 99.5th percentile of |G| rounded up, so a kerb strike doesn't shrink the circle. */
+/**
+ * Outer ring in whole g: the 99.5th percentile of |G| rounded up, so a kerb strike doesn't
+ * shrink the circle.
+ */
 export function ggExtent(laps) {
-  const all = [];
-  for (const l of laps)
-    for (const k of ['g_lat', 'g_lon'])
-      for (const v of l.ch[k]) if (v != null) all.push(Math.abs(v));
-  if (!all.length) return 1;
-  all.sort((a, b) => a - b);
-  const pos = 0.995 * (all.length - 1),
-    i = Math.floor(pos);
-  const p = all[i] + (all[Math.min(i + 1, all.length - 1)] - all[i]) * (pos - i);
-  return Math.max(1, Math.ceil(p - 1e-9));
+  const magnitudes = [];
+  for (const lap of laps) {
+    for (const key of ['g_lat', 'g_lon']) {
+      for (const v of lap.ch[key]) {
+        if (v != null) magnitudes.push(Math.abs(v));
+      }
+    }
+  }
+  if (!magnitudes.length) return 1;
+
+  // the percentile, interpolated between the two samples either side of it
+  magnitudes.sort((a, b) => a - b);
+  const pos = 0.995 * (magnitudes.length - 1);
+  const i = Math.floor(pos);
+  const next = Math.min(i + 1, magnitudes.length - 1);
+  const percentile = magnitudes[i] + (magnitudes[next] - magnitudes[i]) * (pos - i);
+
+  // the epsilon stops float noise just above a whole g from adding a ring
+  return Math.max(1, Math.ceil(percentile - 1e-9));
 }
 
-const firstAtLeast = (xs, v) => {
-  let a = 0,
-    b = xs.length;
-  while (a < b) {
-    const m = (a + b) >> 1;
-    if (xs[m] < v) a = m + 1;
-    else b = m;
+/** Index of the first value in sorted `xs` that is at least `v`; xs.length if there is none. */
+function firstAtLeast(xs, v) {
+  let lo = 0;
+  let hi = xs.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (xs[mid] < v) lo = mid + 1;
+    else hi = mid;
   }
-  return a;
-};
+  return lo;
+}
 
-/** [first, last] sample indices with x inside `range` ([lo, hi], or null for the whole lap); null if none. */
+/**
+ * [first, last] sample indices with x inside `range` ([lo, hi], or null for the whole lap); null
+ * if none.
+ */
 export function rangeIndices(xs, range) {
   if (!xs.length) return null;
   if (!range) return [0, xs.length - 1];
+
   const first = firstAtLeast(xs, range[0]);
   let last = firstAtLeast(xs, range[1]);
   if (last >= xs.length || xs[last] > range[1]) last -= 1;
+
   return first <= last ? [first, last] : null;
 }
 
@@ -55,37 +78,64 @@ export const ggXY = (lat, lon, radiusPx, extent, centre = radiusPx) => [
   centre - (lon / extent) * radiusPx,
 ];
 
+/** G to two decimals with an explicit sign; a dash for no value. */
 export function fmtG(v) {
   if (v == null) return '—';
-  const r = Math.round(v * 100) / 100;
-  return `${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(2)}`;
+
+  // the sign of the rounded value, so −0.001 shows as +0.00
+  const rounded = Math.round(v * 100) / 100;
+  const sign = rounded >= 0 ? '+' : '−';
+  const digits = Math.abs(rounded).toFixed(2);
+  return `${sign}${digits}`;
+}
+
+/** One lap's "sideways / forward" G at sample i (undefined when the cursor is off the lap). */
+function cursorValueHtml(lap, i) {
+  const lat = i == null ? null : lap.ch.g_lat[i];
+  const lon = i == null ? null : lap.ch.g_lon[i];
+  const values = `${fmtG(lat)} / ${fmtG(lon)}`;
+  return `<span><i style="background:${lap.color}"></i><span class="mono">${values}</span></span>`;
 }
 
 // ---- component ----
 
 export function createGG(el) {
   el.innerHTML =
-    '<div class="ph"><span class="n">G-G</span><span class="unit">sideways · forward/back, g</span>' +
-    '<span class="vals"></span></div><div class="gg-c"><canvas></canvas><canvas></canvas></div>';
+    '<div class="ph">' +
+    '<span class="n">G-G</span>' +
+    '<span class="unit">sideways · forward/back, g</span>' +
+    '<span class="vals"></span>' +
+    '</div>' +
+    '<div class="gg-c"><canvas></canvas><canvas></canvas></div>';
+
+  // rings, axes, traces and labels on the bottom canvas; the cursor dots on the top one
   const [base, top] = el.querySelectorAll('canvas');
   const vals = el.querySelector('.vals');
-  let laps = [],
-    range = null,
-    extent = 1;
+
+  let laps = [];
+  let range = null;
+  let extent = 1;
+
   const xy = (lat, lon) => ggXY(lat, lon, R, extent, C);
 
-  function prep(canvas) {
+  /** Size a canvas for the screen's pixel density (which also clears it); returns its context. */
+  function prepareCanvas(canvas) {
     const dpr = window.devicePixelRatio || 1;
     canvas.width = SIZE * dpr;
     canvas.height = SIZE * dpr;
-    canvas.style.width = canvas.style.height = `${SIZE}px`;
+    canvas.style.height = `${SIZE}px`;
+    canvas.style.width = `${SIZE}px`;
+
+    // draw in CSS px
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     return ctx;
   }
 
   function drawBase() {
-    const ctx = prep(base);
+    const ctx = prepareCanvas(base);
+
+    // a ring per whole g, the outer one as strong as the axes
     ctx.lineWidth = 1;
     for (let g = 1; g <= extent; g++) {
       ctx.strokeStyle = g === extent ? AXIS : RING;
@@ -93,6 +143,7 @@ export function createGG(el) {
       ctx.arc(C, C, (R * g) / extent, 0, 2 * Math.PI);
       ctx.stroke();
     }
+
     ctx.strokeStyle = AXIS;
     ctx.beginPath();
     ctx.moveTo(C - R, C);
@@ -100,8 +151,11 @@ export function createGG(el) {
     ctx.moveTo(C, C - R);
     ctx.lineTo(C, C + R);
     ctx.stroke();
+
     drawTraces(ctx);
-    drawLabels(ctx); // last, with a halo, so the traces never hide them
+
+    // last, with a halo, so the traces never hide them
+    drawLabels(ctx);
   }
 
   function drawLabels(ctx) {
@@ -110,16 +164,20 @@ export function createGG(el) {
     ctx.lineJoin = 'round';
     ctx.strokeStyle = HALO;
     ctx.fillStyle = LABEL;
-    const label = (text, x, y, align, baseline) => {
+
+    function label(text, x, y, align, baseline) {
       ctx.textAlign = align;
       ctx.textBaseline = baseline;
       ctx.strokeText(text, x, y);
       ctx.fillText(text, x, y);
-    };
-    for (let g = 1; g <= extent; g++) {
-      const d = ((R * g) / extent) * Math.SQRT1_2;
-      label(`${g} g`, C + d + 3, C - d - 1, 'left', 'bottom');
     }
+
+    // each ring's value just outside it, up and to the right at 45°
+    for (let g = 1; g <= extent; g++) {
+      const offset = ((R * g) / extent) * Math.SQRT1_2;
+      label(`${g} g`, C + offset + 3, C - offset - 1, 'left', 'bottom');
+    }
+
     label('accel', C, C - R - 5, 'center', 'bottom');
     label('brake', C, C + R + 5, 'center', 'top');
     label('left', C - R + 4, C - 3, 'left', 'bottom');
@@ -130,51 +188,54 @@ export function createGG(el) {
     ctx.lineWidth = 1;
     ctx.lineJoin = 'round';
     ctx.globalAlpha = 0.75;
-    for (const l of laps) {
-      const span = rangeIndices(l.xs, range);
+
+    for (const lap of laps) {
+      const span = rangeIndices(lap.xs, range);
       if (!span) continue;
-      const lat = l.ch.g_lat,
-        lon = l.ch.g_lon;
-      ctx.strokeStyle = l.color;
+
+      const lat = lap.ch.g_lat;
+      const lon = lap.ch.g_lon;
+      ctx.strokeStyle = lap.color;
       ctx.beginPath();
-      let pen = false;
+
+      // lift the pen over missing samples rather than bridging them with a straight line
+      let penDown = false;
       for (let i = span[0]; i <= span[1]; i++) {
         if (lat[i] == null || lon[i] == null) {
-          pen = false;
+          penDown = false;
           continue;
         }
+
         const [x, y] = xy(lat[i], lon[i]);
-        if (pen) ctx.lineTo(x, y);
+        if (penDown) ctx.lineTo(x, y);
         else ctx.moveTo(x, y);
-        pen = true;
+        penDown = true;
       }
+
       ctx.stroke();
     }
+
     ctx.globalAlpha = 1;
   }
 
   /** idx: {lapId: sample index} from the plots / map cursor, or null to clear. */
   function setCursor(idx) {
-    const ctx = prep(top);
+    const ctx = prepareCanvas(top);
     if (!idx) {
       vals.innerHTML = '';
       return;
     }
-    vals.innerHTML = laps
-      .map(l => {
-        const i = idx[l.id];
-        const lat = i == null ? null : l.ch.g_lat[i],
-          lon = i == null ? null : l.ch.g_lon[i];
-        return `<span><i style="background:${l.color}"></i><span class="mono">${fmtG(lat)} / ${fmtG(lon)}</span></span>`;
-      })
-      .join('');
-    for (const l of laps) {
-      const i = idx[l.id];
-      if (i == null || l.ch.g_lat[i] == null || l.ch.g_lon[i] == null) continue;
-      const [x, y] = xy(l.ch.g_lat[i], l.ch.g_lon[i]);
+
+    vals.innerHTML = laps.map(lap => cursorValueHtml(lap, idx[lap.id])).join('');
+
+    for (const lap of laps) {
+      const i = idx[lap.id];
+      if (i == null || lap.ch.g_lat[i] == null || lap.ch.g_lon[i] == null) continue;
+
+      const [x, y] = xy(lap.ch.g_lat[i], lap.ch.g_lon[i]);
       ctx.beginPath();
       ctx.arc(x, y, 5, 0, 2 * Math.PI);
-      ctx.fillStyle = l.color;
+      ctx.fillStyle = lap.color;
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#0c0d10';
@@ -183,7 +244,10 @@ export function createGG(el) {
   }
 
   return {
-    /** plotted: from plots.laps(); laps without both G channels are left out, and none hides the circle. */
+    /**
+     * plotted: from plots.laps(). Laps without both G channels are left out, and with none left
+     * the circle is hidden.
+     */
     setLaps(plotted, xRange = null) {
       laps = plotted.filter(hasG);
       el.hidden = laps.length === 0;
@@ -192,10 +256,12 @@ export function createGG(el) {
       drawBase();
       setCursor(null);
     },
+
     setRange(xRange) {
       range = xRange;
       drawBase();
     },
+
     setCursor,
   };
 }

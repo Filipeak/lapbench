@@ -24,22 +24,32 @@ def _text(path: Path) -> str:
 
 
 def read_sections(path: Path) -> tuple[TrackSection, ...]:
-    """The file's sections in file order; malformed ones are skipped. () if the file is missing or unreadable."""
+    """The file's sections in file order; malformed ones are skipped.
+
+    Returns () if the file is missing or unreadable.
+    """
     path = Path(path)
     if not path.exists():
         return ()
-    cp = configparser.ConfigParser(strict=False, interpolation=None)
+
+    parser = configparser.ConfigParser(strict=False, interpolation=None)
     try:
-        cp.read_string(_text(path))
+        parser.read_string(_text(path))
     except (OSError, configparser.Error) as exc:
         log.warning("cannot read %s: %s", path, exc)
         return ()
-    out = []
-    for name in cp.sections():
-        sec = cp[name]
+
+    sections = []
+    for name in parser.sections():
+        section = parser[name]
         try:
-            start, end = float(sec["IN"]), float(sec["OUT"])
+            start = float(section["IN"])
+            end = float(section["OUT"])
         except (KeyError, ValueError):
             continue
-        out.append(TrackSection(sec.get("TEXT", "").strip() or name, start, end))
-    return tuple(out)
+
+        # Without a TEXT, fall back to the ini section's own name (e.g. SECTION_3).
+        label = section.get("TEXT", "").strip() or name
+        sections.append(TrackSection(label, start, end))
+
+    return tuple(sections)

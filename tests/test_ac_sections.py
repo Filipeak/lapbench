@@ -6,6 +6,7 @@ from lapbench.sources.ac.install import find_ac_root
 from lapbench.sources.ac.sections import read_sections
 from lapbench.sources.base import TrackSection
 
+# Sections 2 and 3 are malformed. Section 4 has no TEXT, so it is named after its header.
 INI = """[SECTION_0]
 IN=0.978
 OUT=1
@@ -32,9 +33,10 @@ OUT=0.7
 
 
 def test_read_sections(tmp_path):
-    p = tmp_path / "sections.ini"
-    p.write_bytes(INI.encode("utf-8"))
-    assert read_sections(p) == (
+    path = tmp_path / "sections.ini"
+    path.write_bytes(INI.encode("utf-8"))
+
+    assert read_sections(path) == (
         TrackSection("Pits Straight", 0.978, 1.0),
         TrackSection("Würth", 0.058, 0.098),
         TrackSection("SECTION_4", 0.6, 0.7),
@@ -42,23 +44,34 @@ def test_read_sections(tmp_path):
 
 
 def test_read_sections_latin1_and_missing(tmp_path):
-    p = tmp_path / "sections.ini"
-    p.write_bytes(INI.encode("latin-1"))
-    assert read_sections(p)[1].name == "Würth"
+    path = tmp_path / "sections.ini"
+    path.write_bytes(INI.encode("latin-1"))
+
+    assert read_sections(path)[1].name == "Würth"
     assert read_sections(tmp_path / "nope.ini") == ()
 
 
 def test_provider_reads_layout_sections(tmp_path):
-    circle_ai(tmp_path / "content" / "tracks" / "bar" / "gp" / "ai" / "fast_lane.ai")
-    data = tmp_path / "content" / "tracks" / "bar" / "gp" / "data"
+    tracks = tmp_path / "content" / "tracks"
+
+    circle_ai(tracks / "bar" / "gp" / "ai" / "fast_lane.ai")
+    data = tracks / "bar" / "gp" / "data"
     data.mkdir(parents=True)
     (data / "sections.ini").write_text(INI, encoding="utf-8")
-    circle_ai(tmp_path / "content" / "tracks" / "foo" / "ai" / "fast_lane.ai")
-    prov = ACGeometryProvider(root=tmp_path)
-    assert len(prov.get("bar", "gp").sections) == 3 and prov.get("foo", "").sections == ()
+
+    # foo has no sections.ini
+    circle_ai(tracks / "foo" / "ai" / "fast_lane.ai")
+
+    provider = ACGeometryProvider(root=tmp_path)
+
+    assert len(provider.get("bar", "gp").sections) == 3
+    assert provider.get("foo", "").sections == ()
 
 
 @pytest.mark.skipif(find_ac_root() is None, reason="AC not installed")
 def test_real_silverstone_corners():
-    names = [s.name for s in ACGeometryProvider().get("ks_silverstone", "gp").sections]
-    assert "Club Corner" in names and "Becketts Corner" in names
+    geometry = ACGeometryProvider().get("ks_silverstone", "gp")
+    names = [section.name for section in geometry.sections]
+
+    assert "Club Corner" in names
+    assert "Becketts Corner" in names

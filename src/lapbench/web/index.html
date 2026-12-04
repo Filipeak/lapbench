@@ -13,19 +13,23 @@
     <script src="/vendor/uPlot.iife.min.js"></script>
     <script type="module" src="/js/main.js"></script>
   </head>
+
   <body>
     <div class="app" id="app">
+      <!-- Top bar: track and car pickers, horizontal axis, zoom reset -->
       <header class="top">
         <span class="brand">lapbench</span>
         <select class="chip" id="track" aria-label="Track"></select>
         <select class="chip" id="car" aria-label="Car"></select>
         <span class="spacer"></span>
         <span class="seg" id="mode" role="group" aria-label="Horizontal axis">
-          <button class="on" data-m="dist">Distance</button><button data-m="time">Time</button>
+          <button class="on" data-m="dist">Distance</button>
+          <button data-m="time">Time</button>
         </span>
         <button class="btn" id="reset">Reset zoom</button>
       </header>
 
+      <!-- Empty state: shown until the first lap is saved -->
       <section class="empty panel" id="empty" hidden>
         <h1>No laps yet</h1>
         <p>
@@ -39,10 +43,11 @@
 
       <main id="main" hidden>
         <div class="grid3">
+          <!-- Laps -->
           <section class="panel">
             <div class="panel-h">
-              <span class="panel-t">Laps</span
-              ><span class="hint">tick to compare · click a lap to make it the reference</span>
+              <span class="panel-t">Laps</span>
+              <span class="hint">tick to compare · click a lap to make it the reference</span>
             </div>
             <div class="laps-scroll">
               <table id="laps">
@@ -59,10 +64,12 @@
               </table>
             </div>
           </section>
+
+          <!-- Track map -->
           <section class="panel" id="map-panel">
             <div class="panel-h">
-              <span class="panel-t">Track</span
-              ><span class="hint">scroll to zoom · drag to move · hover the line for values</span>
+              <span class="panel-t">Track</span>
+              <span class="hint">scroll to zoom · drag to move · hover the line for values</span>
             </div>
             <div class="map-wrap" id="mapwrap">
               <svg id="map"></svg>
@@ -78,13 +85,18 @@
               <div class="ro ro-float" id="ro-max"></div>
             </div>
           </section>
+
+          <!-- Readout: the values at the cursor -->
           <section class="panel">
             <div class="panel-h">
-              <span class="panel-t">At cursor</span><span class="hint mono" id="ro-x"></span>
+              <span class="panel-t">At cursor</span>
+              <span class="hint mono" id="ro-x"></span>
             </div>
             <div class="ro" id="ro"></div>
           </section>
         </div>
+
+        <!-- Corners: the list (left) and the selected corner (right) -->
         <section class="panel corners" id="corners-panel">
           <div class="panel-h">
             <button
@@ -93,8 +105,8 @@
               aria-expanded="true"
               title="Collapse the Corners panel"
             >
-              <span class="arrow"
-                ><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+              <span class="arrow">
+                <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
                   <path
                     d="M3 4.5 6 7.5 9 4.5"
                     fill="none"
@@ -102,22 +114,29 @@
                     stroke-width="1.6"
                     stroke-linecap="round"
                     stroke-linejoin="round"
-                  /></svg></span
-              ><span class="panel-t">Corners</span></button
-            ><span class="cl-ctl" id="corner-ctl"></span><span class="spacer"></span
-            ><span class="cl-theo" id="corner-theo"></span>
+                  />
+                </svg>
+              </span>
+              <span class="panel-t">Corners</span>
+            </button>
+            <span class="cl-ctl" id="corner-ctl"></span>
+            <span class="spacer"></span>
+            <span class="cl-theo" id="corner-theo"></span>
           </div>
           <div class="corners-body">
             <div id="corner-list"></div>
             <div class="cc" id="corner-card"></div>
           </div>
         </section>
+
+        <!-- Plots: show / hide chips, the charts, the G-G circle -->
         <section class="panel">
           <div class="ptog" id="plot-toggles" role="group" aria-label="Charts shown"></div>
           <div class="plots" id="plots"></div>
           <div class="gg" id="gg" hidden></div>
         </section>
       </main>
+
       <div class="backdrop" id="backdrop"></div>
     </div>
   </body>
