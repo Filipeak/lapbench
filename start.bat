@@ -5,6 +5,9 @@ rem The first time, it sets lapbench up inside this folder, which takes a minute
 setlocal
 cd /d "%~dp0"
 
+rem Double-clicked inside the ZIP, Windows runs this file on its own from a temporary folder.
+if not exist "pyproject.toml" goto not_unzipped
+
 rem Set up already? A setup made before the folder was moved or renamed no longer works,
 rem so this sets it up again.
 if not exist ".venv\Scripts\python.exe" goto setup
@@ -30,6 +33,15 @@ echo.
 echo.
 pause
 exit /b
+
+:not_unzipped
+echo start.bat has to run from the unzipped lapbench folder.
+echo.
+echo Right-click lapbench.zip, choose Extract All, then double-click start.bat in the folder
+echo that comes out.
+echo.
+pause
+exit /b 1
 
 :no_python
 echo lapbench needs Python 3.11 or newer.
