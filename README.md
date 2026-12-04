@@ -14,13 +14,14 @@ You need Windows and Assetto Corsa.
 
 1. Install Python 3.11 or newer from [python.org](https://www.python.org/downloads/). In the
    installer, tick "Add python.exe to PATH" before you click Install.
-2. Download lapbench: click the green Code button at the top of this page, then Download ZIP.
-   Unzip it somewhere you'll find it again, for example your Documents folder.
-3. Open the lapbench folder and double-click `start.bat`.
+2. Download [lapbench.zip](https://github.com/Filipeak/lapbench/releases/latest/download/lapbench.zip).
+   Right-click it and choose Extract All. Put it somewhere you'll find it again, for example your
+   Documents folder.
+3. Open the unzipped lapbench folder and double-click `start.bat`.
 
 The first time, `start.bat` sets lapbench up, which takes a minute or two. After that it starts
 right away. It opens lapbench in your browser and waits for Assetto Corsa, so it doesn't matter
-whether the game is already running.
+whether the game is already running, or whether you start it from Steam or Content Manager.
 
 Then go and drive. Each lap shows up in the browser a few seconds after you cross the line. Leave
 the black window open while you drive and close it when you're done.
@@ -72,7 +73,8 @@ Corner names come from the track. Tracks that don't name their corners get T1, T
 ## Your laps
 
 Laps are saved in the `data\laps` folder inside lapbench, one folder per session. Copy that folder
-to back them up, and delete a session's folder to get rid of it. Out laps, in laps and laps over
+to back them up, and delete a session's folder to get rid of it. When you update lapbench to a new
+version, copy the `data` folder into the new lapbench folder. Out laps, in laps and laps over
 track limits are tagged, and they don't count towards your theoretical best.
 
 ## If something goes wrong
@@ -97,6 +99,8 @@ the web app are separate programs that only share the lap files, so either can b
 any time. `start` runs both from one window.
 
 ```
+git clone https://github.com/Filipeak/lapbench.git
+cd lapbench
 python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 
