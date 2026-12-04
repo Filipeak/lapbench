@@ -3,7 +3,12 @@ import pytest
 
 from lapbench.sources import geometry_provider, live_source
 from lapbench.sources.ac.install import find_ac_root
-from lapbench.sources.demo import DemoGeometryProvider, DemoLiveSource, demo_ring_geometry, generate_demo_laps
+from lapbench.sources.demo import (
+    DemoGeometryProvider,
+    DemoLiveSource,
+    demo_ring_geometry,
+    generate_demo_laps,
+)
 from lapbench.storage import LapStore
 
 
@@ -48,8 +53,15 @@ def test_demo_channels_plausible(demo_laps):
 def test_demo_laps_differ_in_line_and_braking(demo_laps):
     a, b = demo_laps[0][0].channels, demo_laps[0][1].channels
     grid = np.linspace(0, a["dist"][-1] * 0.99, 500)
-    assert np.abs(np.interp(grid, a["dist"], a["speed"]) - np.interp(grid, b["dist"], b["speed"])).max() > 3
-    assert np.abs(np.interp(grid, a["dist"], a["x"]) - np.interp(grid, b["dist"], b["x"])).max() > 0.5
+    assert (
+        np.abs(
+            np.interp(grid, a["dist"], a["speed"]) - np.interp(grid, b["dist"], b["speed"])
+        ).max()
+        > 3
+    )
+    assert (
+        np.abs(np.interp(grid, a["dist"], a["x"]) - np.interp(grid, b["dist"], b["x"])).max() > 0.5
+    )
 
 
 def test_demo_stays_on_track(demo_laps):
@@ -62,6 +74,7 @@ def test_demo_stays_on_track(demo_laps):
 
 def test_demo_sources_registered():
     import lapbench.sources.demo  # noqa: F401
+
     assert isinstance(live_source("demo"), DemoLiveSource)
     assert isinstance(geometry_provider("demo"), DemoGeometryProvider)
     assert geometry_provider("demo").get("demo_ring", "").name == "Demo Ring"
@@ -69,14 +82,16 @@ def test_demo_sources_registered():
 
 @pytest.mark.skipif(find_ac_root() is None, reason="AC not installed")
 def test_demo_on_real_track(tmp_path):
-    laps = generate_demo_laps(LapStore(tmp_path), laps=1,
-                              track="ks_brands_hatch", layout="gp")
-    assert len(laps) == 1 and laps[0].meta.track == "ks_brands_hatch" and laps[0].meta.source == "demo"
+    laps = generate_demo_laps(LapStore(tmp_path), laps=1, track="ks_brands_hatch", layout="gp")
+    assert (
+        len(laps) == 1 and laps[0].meta.track == "ks_brands_hatch" and laps[0].meta.source == "demo"
+    )
 
 
 def test_back_to_back_demo_runs_keep_all_laps(tmp_path):
     store = LapStore(tmp_path)
     from datetime import datetime
+
     same_second = lambda: datetime(2026, 10, 20, 12, 0, 0)  # noqa: E731
     generate_demo_laps(store, laps=2, now=same_second)
     generate_demo_laps(store, laps=2, seed=5, now=same_second)
@@ -100,6 +115,11 @@ def test_demo_has_lockups_and_wheelspin(tmp_path):
 def test_demo_g_forces_follow_steering_and_pedals(demo_laps):
     ch = demo_laps[0][0].channels
     corner = np.abs(ch["steer"]) > 0.05
-    assert np.mean(np.sign(ch["g_lat"][corner]) == np.sign(ch["steer"][corner])) > 0.95   # right turn -> + g_lat
-    assert np.median(ch["g_lon"][ch["brake"] > 0.5]) < -0.8 and np.median(ch["g_lon"][ch["throttle"] > 0.9]) > 0
+    assert (
+        np.mean(np.sign(ch["g_lat"][corner]) == np.sign(ch["steer"][corner])) > 0.95
+    )  # right turn -> + g_lat
+    assert (
+        np.median(ch["g_lon"][ch["brake"] > 0.5]) < -0.8
+        and np.median(ch["g_lon"][ch["throttle"] > 0.9]) > 0
+    )
     assert np.abs(ch["g_lat"]).max() < 2.5 and np.abs(ch["g_lon"]).max() < 2.5

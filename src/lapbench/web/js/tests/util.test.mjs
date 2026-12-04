@@ -17,4 +17,5 @@ test('bsearchNearest', () => {
   assert.equal(bsearchNearest([0, 10, 20], -5), 0);
   assert.equal(bsearchNearest([0, 10, 20], 99), 2);
 });
-test('fmtSessionHeader', () => assert.equal(fmtSessionHeader('2026-10-20T14:32:05'), '20 Oct \u00b7 14:32'));
+test('fmtSessionHeader', () =>
+  assert.equal(fmtSessionHeader('2026-10-20T14:32:05'), '20 Oct \u00b7 14:32'));

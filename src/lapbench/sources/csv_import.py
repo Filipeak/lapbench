@@ -2,6 +2,7 @@
 
 Required: time, speed, x, z (dist is integrated from speed when missing). Every other known channel is optional.
 """
+
 from __future__ import annotations
 
 import csv
@@ -19,7 +20,9 @@ class CsvImporter:
     name = "csv"
     extensions = (".csv",)
 
-    def load(self, path: Path, source=None, track=None, layout=None, car=None, lap_time_ms=None) -> list[Lap]:
+    def load(
+        self, path: Path, source=None, track=None, layout=None, car=None, lap_time_ms=None
+    ) -> list[Lap]:
         path = Path(path)
         with open(path, newline="", encoding="utf-8-sig") as fh:
             rows = list(csv.DictReader(fh))
@@ -37,11 +40,20 @@ class CsvImporter:
         started = datetime.fromtimestamp(path.stat().st_mtime).replace(microsecond=0)
         source = source or "csv"
         meta = LapMeta(
-            source=source, track=track or "unknown", layout=layout or "", car=car or "unknown",
-            session_id=make_session_id(source, started), session_started=started, lap_number=1,
+            source=source,
+            track=track or "unknown",
+            layout=layout or "",
+            car=car or "unknown",
+            session_id=make_session_id(source, started),
+            session_started=started,
+            lap_number=1,
             lap_time_ms=int(lap_time_ms) if lap_time_ms else round(span * 1000),
-            valid=True, out_lap=False, in_lap=False, track_length=float(ch["dist"][-1]),
-            sample_hz=(len(rows) - 1) / span if span > 0 else 0.0, recorded_at=datetime.now(),
+            valid=True,
+            out_lap=False,
+            in_lap=False,
+            track_length=float(ch["dist"][-1]),
+            sample_hz=(len(rows) - 1) / span if span > 0 else 0.0,
+            recorded_at=datetime.now(),
         )
         return [Lap(meta, ch)]
 

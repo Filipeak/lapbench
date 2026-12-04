@@ -1,10 +1,10 @@
 """Locating the AC install and reading display names from its content folders."""
+
 from __future__ import annotations
 
 import json
 import re
 from pathlib import Path
-
 
 # The AC install folder. None = find it through Steam (registry + library folders).
 # Set it here, e.g. Path(r"D:\Programs\Steam\steamapps\common\assettocorsa"), if detection fails.
@@ -14,6 +14,7 @@ AC_ROOT: Path | None = None
 def _steam_path() -> Path | None:
     try:
         import winreg
+
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as key:
             return Path(winreg.QueryValueEx(key, "SteamPath")[0])
     except (ImportError, OSError):
@@ -28,7 +29,9 @@ def find_ac_root() -> Path | None:
     vdf = steam / "steamapps" / "libraryfolders.vdf"
     if vdf.exists():
         text = vdf.read_text(encoding="utf-8", errors="ignore")
-        libraries += [Path(p.replace("\\\\", "\\")) for p in re.findall(r'"path"\s+"([^"]+)"', text)]
+        libraries += [
+            Path(p.replace("\\\\", "\\")) for p in re.findall(r'"path"\s+"([^"]+)"', text)
+        ]
     for lib in libraries:
         candidate = lib / "steamapps" / "common" / "assettocorsa"
         if candidate.is_dir():

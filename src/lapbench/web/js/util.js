@@ -5,11 +5,13 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** Index of the value in sorted `arr` closest to `v`. */
 export function bsearchNearest(arr, v) {
-  let lo = 0, hi = arr.length - 1;
+  let lo = 0,
+    hi = arr.length - 1;
   if (hi <= 0) return 0;
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
-    if (arr[mid] < v) lo = mid; else hi = mid;
+    if (arr[mid] < v) lo = mid;
+    else hi = mid;
   }
   return v - arr[lo] <= arr[hi] - v ? lo : hi;
 }
@@ -36,5 +38,8 @@ export function fmtClock(seconds) {
 }
 
 export function escapeHtml(text) {
-  return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  return String(text).replace(
+    /[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
 }

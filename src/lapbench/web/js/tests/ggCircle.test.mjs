@@ -15,7 +15,15 @@ test('ggExtent: rings out to the next whole g of the largest G, at least 1', () 
 test('ggExtent: a lone kerb spike does not shrink the circle', () => {
   const lat = Array.from({ length: 1000 }, (_, i) => Math.sin(i / 20) * 2.5);
   lat[500] = 9;
-  assert.equal(ggExtent([lap(lat, lat.map(() => 0))]), 3);
+  assert.equal(
+    ggExtent([
+      lap(
+        lat,
+        lat.map(() => 0),
+      ),
+    ]),
+    3,
+  );
 });
 test('rangeIndices: first and last sample inside the zoomed range, null when none', () => {
   const xs = [0, 10, 20, 30, 40];
@@ -24,7 +32,7 @@ test('rangeIndices: first and last sample inside the zoomed range, null when non
   assert.equal(rangeIndices(xs, [41, 50]), null);
 });
 test('ggXY: right-hand corner plots right of centre, braking below it', () => {
-  const [x, y] = ggXY(1, -2, 100, 2);            // centre (100, 100), radius 100 px for 2 g
+  const [x, y] = ggXY(1, -2, 100, 2); // centre (100, 100), radius 100 px for 2 g
   assert.deepEqual([x, y], [150, 200]);
 });
 test('fmtG: signed with two decimals', () => {

@@ -1,8 +1,8 @@
 from datetime import datetime
 
 import numpy as np
-
 from helpers import make_meta
+
 from lapbench.analysis import compute_delta, tag_laps
 from lapbench.model import make_session_id
 
@@ -34,8 +34,13 @@ def test_delta_handles_reversing_ref():
 
 
 def _m(started, lap, ms, **kw):
-    return make_meta(session_id=make_session_id("ac", started), session_started=started,
-                     lap_number=lap, lap_time_ms=ms, **kw)
+    return make_meta(
+        session_id=make_session_id("ac", started),
+        session_started=started,
+        lap_number=lap,
+        lap_time_ms=ms,
+        **kw,
+    )
 
 
 def test_tag_laps():

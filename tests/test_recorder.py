@@ -2,14 +2,14 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
 from helpers import record
+
 from lapbench.analysis import integrate_distance, lap_distance
 from lapbench.sources import importer_for, register_importer
 
 
 def test_records_complete_laps_only():
-    laps = record(start_pos=0.3, laps=3.1)               # crossings at 1, 2, 3; open lap at the end
+    laps = record(start_pos=0.3, laps=3.1)  # crossings at 1, 2, 3; open lap at the end
     assert [l.meta.lap_number for l in laps] == [2, 3]
 
 
@@ -22,7 +22,13 @@ def test_lap_time_uses_official_time():
 def test_meta_from_session_and_settings():
     lap = record(laps=1.2)[0]
     m = lap.meta
-    assert (m.source, m.track, m.car, m.sample_hz, m.track_length) == ("test", "t", "c", 60.0, 1000.0)
+    assert (m.source, m.track, m.car, m.sample_hz, m.track_length) == (
+        "test",
+        "t",
+        "c",
+        60.0,
+        1000.0,
+    )
     assert m.session_id == "test-20261020-140000" and m.valid and not m.out_lap and not m.in_lap
 
 
@@ -57,7 +63,7 @@ def test_pause_excluded_from_time():
 
 
 def test_game_gone_discards_open_lap():
-    laps = record(laps=2.8, gone=(2.5, 3.0))              # lap 2 done; lap 3 interrupted by the game closing
+    laps = record(laps=2.8, gone=(2.5, 3.0))  # lap 2 done; lap 3 interrupted by the game closing
     assert [l.meta.lap_number for l in laps] == [2]
 
 
@@ -108,13 +114,17 @@ def test_recorders_sharing_a_store_never_collide(tmp_path):
     from datetime import datetime
 
     from helpers import synthetic_frames
+
     from lapbench.recorder import LapRecorder
     from lapbench.storage import LapStore
 
     store = LapStore(tmp_path)
     for _ in range(2):
-        rec = LapRecorder(store.save, now=lambda: datetime(2026, 10, 20, 12, 0, 0),
-                          new_session_id=store.new_session_id)
+        rec = LapRecorder(
+            store.save,
+            now=lambda: datetime(2026, 10, 20, 12, 0, 0),
+            new_session_id=store.new_session_id,
+        )
         for frame, t in synthetic_frames(laps=1.2):
             rec.feed(frame, t)
         rec.flush()
@@ -139,8 +149,17 @@ def test_optional_channels_absent_are_not_stored():
 
     from helpers import synthetic_frames
 
-    bare = [(dataclasses.replace(f, throttle=None, brake=None, steer=None, gear=None, rpm=None, y=None)
-             if f else f, t) for f, t in synthetic_frames(laps=1.2)]
+    bare = [
+        (
+            dataclasses.replace(
+                f, throttle=None, brake=None, steer=None, gear=None, rpm=None, y=None
+            )
+            if f
+            else f,
+            t,
+        )
+        for f, t in synthetic_frames(laps=1.2)
+    ]
     (lap,) = _record_frames(bare)
     assert set(lap.channels) == {"time", "dist", "speed", "x", "z"}
 
@@ -150,8 +169,10 @@ def test_wheel_speeds_become_four_channels():
 
     from helpers import synthetic_frames
 
-    frames = [(dataclasses.replace(f, wheel_speeds=(1.0, 2.0, 3.0, 4.0)) if f else f, t)
-              for f, t in synthetic_frames(laps=1.2)]
+    frames = [
+        (dataclasses.replace(f, wheel_speeds=(1.0, 2.0, 3.0, 4.0)) if f else f, t)
+        for f, t in synthetic_frames(laps=1.2)
+    ]
     (lap,) = _record_frames(frames)
     assert np.all(lap.channels["wheel_rl"] == 3.0) and np.all(lap.channels["wheel_fl"] == 1.0)
     assert "wheel_fl" not in _record_frames(synthetic_frames(laps=1.2))[0].channels
@@ -170,7 +191,9 @@ def test_partially_missing_optional_channel_is_nan():
     assert int(np.isnan(lap.channels["throttle"]).sum()) == 3
 
 
-def _return_to_pits_frames(wait_on_track=10.0, box_wait=30.0, hz=60, L=1000.0, lap_s=60.0, box=0.03):
+def _return_to_pits_frames(
+    wait_on_track=10.0, box_wait=30.0, hz=60, L=1000.0, lap_s=60.0, box=0.03
+):
     """Like the real AC capture: the car appears on track at 0.94, is sent to the pit box (a jump,
     lap count unchanged, lap timer still running), waits there, then drives out and laps once."""
     from lapbench.sources.base import Frame, SessionKey
@@ -181,9 +204,20 @@ def _return_to_pits_frames(wait_on_track=10.0, box_wait=30.0, hz=60, L=1000.0, l
 
     def frame(s, completed, last, pit, speed):
         ang = 2 * np.pi * (s % 1.0)
-        return Frame(live=True, session=session, completed_laps=completed, last_lap_ms=last, in_pit_lane=pit,
-                     off_track=False, norm_pos=s % 1.0, track_length=L, speed=speed, x=r * np.cos(ang), y=0.0,
-                     z=r * np.sin(ang))
+        return Frame(
+            live=True,
+            session=session,
+            completed_laps=completed,
+            last_lap_ms=last,
+            in_pit_lane=pit,
+            off_track=False,
+            norm_pos=s % 1.0,
+            track_length=L,
+            speed=speed,
+            x=r * np.cos(ang),
+            y=0.0,
+            z=r * np.sin(ang),
+        )
 
     for _ in range(int(wait_on_track * hz)):
         t += 1 / hz
@@ -197,7 +231,7 @@ def _return_to_pits_frames(wait_on_track=10.0, box_wait=30.0, hz=60, L=1000.0, l
         t += 1 / hz
         s += step
         if s >= 1.0 and official is None:
-            official = round(t * 1000)              # AC times the lap from the session start
+            official = round(t * 1000)  # AC times the lap from the session start
         yield frame(s, int(s), official if s > 1.005 else None, s < box + 0.05, L / lap_s * 3.6), t
 
 
@@ -215,7 +249,10 @@ def test_g_forces_become_two_channels():
 
     from helpers import synthetic_frames
 
-    frames = [(dataclasses.replace(f, g_lat=1.2, g_lon=-0.5) if f else f, t) for f, t in synthetic_frames(laps=1.2)]
+    frames = [
+        (dataclasses.replace(f, g_lat=1.2, g_lon=-0.5) if f else f, t)
+        for f, t in synthetic_frames(laps=1.2)
+    ]
     (lap,) = _record_frames(frames)
     assert np.all(lap.channels["g_lat"] == 1.2) and np.all(lap.channels["g_lon"] == -0.5)
     assert "g_lat" not in _record_frames(synthetic_frames(laps=1.2))[0].channels

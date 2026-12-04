@@ -1,10 +1,11 @@
 """CLI shape: record and serve are separate processes that share only the lap files; no config."""
+
 import importlib
 from pathlib import Path
 
 import pytest
-
 from helpers import make_channels, make_meta
+
 from lapbench.__main__ import build_parser, main
 from lapbench.model import Lap
 from lapbench.server import create_app
@@ -22,7 +23,9 @@ def test_record_requires_a_source():
         build_parser().parse_args(["record"])
 
 
-@pytest.mark.parametrize("argv", [["run"], ["--config", "x.toml", "serve"], ["--data-dir", "d", "serve"]])
+@pytest.mark.parametrize(
+    "argv", [["run"], ["--config", "x.toml", "serve"], ["--data-dir", "d", "serve"]]
+)
 def test_no_run_command_and_no_config_flags(argv):
     with pytest.raises(SystemExit):
         build_parser().parse_args(argv)
@@ -44,7 +47,9 @@ def test_there_is_no_config_module():
 
 
 def test_serve_picks_up_laps_written_by_a_separate_recorder(tmp_path):
-    client = create_app(LapStore(tmp_path)).test_client()      # the running `lapbench serve`
+    client = create_app(LapStore(tmp_path)).test_client()  # the running `lapbench serve`
     assert client.get("/api/tracks").json == []
-    LapStore(tmp_path).save(Lap(make_meta(), make_channels(10)))  # `lapbench record` in another process
+    LapStore(tmp_path).save(
+        Lap(make_meta(), make_channels(10))
+    )  # `lapbench record` in another process
     assert [t["track"] for t in client.get("/api/tracks").json] == ["t"]

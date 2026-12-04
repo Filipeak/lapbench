@@ -1,12 +1,13 @@
 """Turns a stream of live frames into finished laps. Knows nothing about any particular source."""
+
 from __future__ import annotations
 
 import logging
 import math
 import threading
 import time
+from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import Callable
 
 import numpy as np
 
@@ -16,16 +17,32 @@ from .sources.base import Frame, LiveSource, SessionKey
 
 log = logging.getLogger(__name__)
 
-MIN_COVERAGE = 0.5     # laps covering less of the track than this are fragments (e.g. pit box -> line)
-_FRAME_CHANNELS = ("speed", "x", "z", "y", "throttle", "brake", "steer", "gear", "rpm", "g_lat", "g_lon")
+MIN_COVERAGE = 0.5  # laps covering less of the track than this are fragments (e.g. pit box -> line)
+_FRAME_CHANNELS = (
+    "speed",
+    "x",
+    "z",
+    "y",
+    "throttle",
+    "brake",
+    "steer",
+    "gear",
+    "rpm",
+    "g_lat",
+    "g_lon",
+)
 
 
 class _LapBuffer:
-    def __init__(self, lap_number: int, start_observed: bool, clock0: float, timed_by_source: bool = True):
+    def __init__(
+        self, lap_number: int, start_observed: bool, clock0: float, timed_by_source: bool = True
+    ):
         self.lap_number = lap_number
         self.start_observed = start_observed
         self.clock0 = clock0
-        self.timed_by_source = timed_by_source    # False: the source's lap timer also counts time before clock0
+        self.timed_by_source = (
+            timed_by_source  # False: the source's lap timer also counts time before clock0
+        )
         self.samples: dict[str, list] = {c: [] for c in ("time",) + _FRAME_CHANNELS + WHEELS}
         self.norm_pos: list[float] = []
         self.in_pit: list[bool] = []
@@ -54,10 +71,17 @@ class _LapBuffer:
 
 
 class LapRecorder:
-    def __init__(self, on_lap: Callable[[Lap], None], sample_hz: float = 60.0, clock_cap: float = 0.25,
-                 finalize_delay: float = 0.5, teleport_m: float = 50.0, gone_timeout: float = 2.0,
-                 now: Callable[[], datetime] = datetime.now,
-                 new_session_id: Callable[[str, datetime], str] = make_session_id):
+    def __init__(
+        self,
+        on_lap: Callable[[Lap], None],
+        sample_hz: float = 60.0,
+        clock_cap: float = 0.25,
+        finalize_delay: float = 0.5,
+        teleport_m: float = 50.0,
+        gone_timeout: float = 2.0,
+        now: Callable[[], datetime] = datetime.now,
+        new_session_id: Callable[[str, datetime], str] = make_session_id,
+    ):
         self.on_lap = on_lap
         self.sample_hz = sample_hz
         self.clock_cap = clock_cap
@@ -93,7 +117,7 @@ class LapRecorder:
             self._end_session()
             self._start_session(frame)
 
-        if not frame.live:              # paused or replay: keep the lap open, add nothing, stop the clock
+        if not frame.live:  # paused or replay: keep the lap open, add nothing, stop the clock
             self._t_prev = t
             return
         if self._t_prev is not None:
@@ -108,8 +132,13 @@ class LapRecorder:
             if self._pending:
                 self._finalize_pending(frame.last_lap_ms)
             if self._open is not None:
-                self._pending = (self._open, self._clock + self.finalize_delay,
-                                 self._session, self._session_id, self._session_started)
+                self._pending = (
+                    self._open,
+                    self._clock + self.finalize_delay,
+                    self._session,
+                    self._session_id,
+                    self._session_started,
+                )
             self._open = _LapBuffer(frame.completed_laps + 1, True, self._clock)
         elif self._open is None:
             # first frame of a session: only an out lap from the pits has an observed start
@@ -117,7 +146,9 @@ class LapRecorder:
         elif frame.in_pit_lane and self._open.jump(frame) > self.teleport_m:
             # sent back to the pits: the lap so far never reaches the line, and what follows is an out lap
             log.info("lap %d abandoned: car returned to the pits", self._open.lap_number)
-            self._open = _LapBuffer(frame.completed_laps + 1, True, self._clock, timed_by_source=False)
+            self._open = _LapBuffer(
+                frame.completed_laps + 1, True, self._clock, timed_by_source=False
+            )
         self._prev_completed = frame.completed_laps
         self._open.add(frame, self._clock, self.teleport_m)
 
@@ -129,7 +160,7 @@ class LapRecorder:
     def _start_session(self, frame: Frame) -> None:
         started = self.now().replace(microsecond=0)
         session_id = self.new_session_id(frame.session.source, started)
-        while session_id == self._session_id:      # two sessions within one second
+        while session_id == self._session_id:  # two sessions within one second
             started += timedelta(seconds=1)
             session_id = self.new_session_id(frame.session.source, started)
         self._session, self._session_id, self._session_started = frame.session, session_id, started
@@ -152,14 +183,20 @@ class LapRecorder:
         if lap is not None:
             self.on_lap(lap)
 
-    def _build_lap(self, buf: _LapBuffer, last_lap_ms, session: SessionKey, session_id: str,
-                   session_started: datetime) -> Lap | None:
+    def _build_lap(
+        self,
+        buf: _LapBuffer,
+        last_lap_ms,
+        session: SessionKey,
+        session_id: str,
+        session_started: datetime,
+    ) -> Lap | None:
         if not buf.start_observed or len(buf.samples["time"]) < 2:
             return None
         ch = {}
         for name, vals in buf.samples.items():
             if all(v is None for v in vals):
-                continue                      # this source does not provide the channel
+                continue  # this source does not provide the channel
             if name == "gear":
                 ch[name] = np.asarray([0 if v is None else v for v in vals], dtype=np.int64)
             else:
@@ -182,20 +219,36 @@ class LapRecorder:
         half = (length or ch["dist"][-1]) / 2
         in_pit = np.asarray(buf.in_pit)
         meta = LapMeta(
-            source=session.source, track=session.track, layout=session.layout, car=session.car,
-            session_id=session_id, session_started=session_started, lap_number=buf.lap_number,
-            lap_time_ms=lap_time_ms, valid=not (buf.cut or buf.teleported),
+            source=session.source,
+            track=session.track,
+            layout=session.layout,
+            car=session.car,
+            session_id=session_id,
+            session_started=session_started,
+            lap_number=buf.lap_number,
+            lap_time_ms=lap_time_ms,
+            valid=not (buf.cut or buf.teleported),
             out_lap=bool(np.any(in_pit & (ch["dist"] < half))),
             in_lap=bool(np.any(in_pit & (ch["dist"] >= half))),
-            track_length=length or float(ch["dist"][-1]), sample_hz=self.sample_hz,
-            recorded_at=self.now(), driver=session.driver, session_type=session.session_type,
-            track_name=session.track_name, car_name=session.car_name,
+            track_length=length or float(ch["dist"][-1]),
+            sample_hz=self.sample_hz,
+            recorded_at=self.now(),
+            driver=session.driver,
+            session_type=session.session_type,
+            track_name=session.track_name,
+            car_name=session.car_name,
         )
         return Lap(meta, ch)
 
 
-def run_recorder(source: LiveSource, recorder: LapRecorder, hz: float, stop: threading.Event,
-                 sleep: Callable[[float], object] | None = None, clock: Callable[[], float] = time.perf_counter) -> None:
+def run_recorder(
+    source: LiveSource,
+    recorder: LapRecorder,
+    hz: float,
+    stop: threading.Event,
+    sleep: Callable[[float], object] | None = None,
+    clock: Callable[[], float] = time.perf_counter,
+) -> None:
     """Poll `source` at a fixed rate until `stop` is set. Waits (1 s polls) while the sim is not running."""
     sleep = sleep or stop.wait
     period = 1.0 / hz
@@ -204,14 +257,16 @@ def run_recorder(source: LiveSource, recorder: LapRecorder, hz: float, stop: thr
         try:
             frame = source.poll()
         except Exception:
-            log.exception("live source %s failed; treating as not running", getattr(source, "name", "?"))
+            log.exception(
+                "live source %s failed; treating as not running", getattr(source, "name", "?")
+            )
             frame = None
         now = clock()
         recorder.feed(frame, now)
         if frame is None:
             next_tick = now + 1.0
         else:
-            next_tick = max(next_tick + period, now)    # never try to catch up after a stall
+            next_tick = max(next_tick + period, now)  # never try to catch up after a stall
         delay = next_tick - clock()
         if delay > 0:
             sleep(delay)

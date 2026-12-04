@@ -3,7 +3,9 @@
 export const LAP_COLORS = ['#3987e5', '#d95926', '#199e70', '#c98500'];
 
 export class ColorSlots {
-  constructor() { this.slots = new Array(LAP_COLORS.length).fill(null); }
+  constructor() {
+    this.slots = new Array(LAP_COLORS.length).fill(null);
+  }
 
   assign(id) {
     const have = this.slots.indexOf(id);
@@ -24,5 +26,7 @@ export class ColorSlots {
     return i >= 0 ? LAP_COLORS[i] : null;
   }
 
-  get size() { return this.slots.filter(Boolean).length; }
+  get size() {
+    return this.slots.filter(Boolean).length;
+  }
 }

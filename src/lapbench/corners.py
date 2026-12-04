@@ -3,37 +3,42 @@
 Splits cover the whole lap with no gaps, so a lap's split times add up to its lap time and the best
 split times add up to a theoretical best. Game-independent: works on canonical channels only.
 """
+
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
 import numpy as np
 
 from .sources.base import TrackSection
 
-BRAKE_ON = 0.1            # brake pedal above this = braking ...
-BRAKE_HOLD = 0.02         # ... and once braking, still braking above this (trail braking hovers near BRAKE_ON)
+BRAKE_ON = 0.1  # brake pedal above this = braking ...
+BRAKE_HOLD = (
+    0.02  # ... and once braking, still braking above this (trail braking hovers near BRAKE_ON)
+)
 FULL_THROTTLE = 0.95
-BRAKE_LOOKBACK_M = 200.0  # braking that ends further than this before a corner's slowest point isn't for it
-EDGE_SLACK_M = 25.0       # a lap must reach this close to a split's ends to be measured there
-GRID_M = 5.0              # corner detection resamples speed every 5 m ...
-SMOOTH_PTS = 5            # ... and smooths it over 25 m
-MIN_DROP_KMH = 8.0        # a corner slows the car by at least this much ...
-MIN_DROP_FRAC = 0.04      # ... and by at least 4 % of the speed before it
-LOCK_RATIO = 0.80         # a wheel 20 % slower than the car while braking is locking up ...
-SPIN_RATIO = 1.10         # ... and 10 % faster while on the throttle is spinning
+BRAKE_LOOKBACK_M = (
+    200.0  # braking that ends further than this before a corner's slowest point isn't for it
+)
+EDGE_SLACK_M = 25.0  # a lap must reach this close to a split's ends to be measured there
+GRID_M = 5.0  # corner detection resamples speed every 5 m ...
+SMOOTH_PTS = 5  # ... and smooths it over 25 m
+MIN_DROP_KMH = 8.0  # a corner slows the car by at least this much ...
+MIN_DROP_FRAC = 0.04  # ... and by at least 4 % of the speed before it
+LOCK_RATIO = 0.80  # a wheel 20 % slower than the car while braking is locking up ...
+SPIN_RATIO = 1.10  # ... and 10 % faster while on the throttle is spinning
 SPIN_THROTTLE = 0.3
-SLIP_MIN_KMH = 30.0       # slip below this speed is ignored (ratios are noisy when slow)
-SLIP_MIN_M = 3.0          # and so is slip shorter than this (single-sample glitches, kerbs)
+SLIP_MIN_KMH = 30.0  # slip below this speed is ignored (ratios are noisy when slow)
+SLIP_MIN_M = 3.0  # and so is slip shorter than this (single-sample glitches, kerbs)
 WHEELS = (("FL", "wheel_fl"), ("FR", "wheel_fr"), ("RL", "wheel_rl"), ("RR", "wheel_rr"))
 
 
 @dataclass(frozen=True)
 class Split:
     name: str
-    start: float          # m from the line
+    start: float  # m from the line
     end: float
     straight: bool = False
 
@@ -50,18 +55,28 @@ def splits_from_sections(sections: Iterable[TrackSection], length: float) -> lis
     for s in sections:
         start, end = float(s.start), float(s.end)
         if end < start:
-            start = 0.0                                   # spans the line
+            start = 0.0  # spans the line
         elif end >= 0.999 and start > 0.5 and s.name in starts_at_line:
-            continue                                      # the half before the line of a section split in two
+            continue  # the half before the line of a section split in two
         start, end = max(start, 0.0), min(end, 1.0)
         if end > start:
             parts.append((start, end, s.name))
     parts.sort()
     if len(parts) < 2:
         return []
-    bounds = np.maximum.accumulate([0.0] + [(a[1] + b[0]) / 2 for a, b in zip(parts, parts[1:])] + [1.0])
-    out = [Split(name, float(bounds[i] * length), float(bounds[i + 1] * length), "straight" in name.lower())
-           for i, (_, _, name) in enumerate(parts) if bounds[i + 1] > bounds[i]]
+    bounds = np.maximum.accumulate(
+        [0.0] + [(a[1] + b[0]) / 2 for a, b in zip(parts, parts[1:])] + [1.0]
+    )
+    out = [
+        Split(
+            name,
+            float(bounds[i] * length),
+            float(bounds[i + 1] * length),
+            "straight" in name.lower(),
+        )
+        for i, (_, _, name) in enumerate(parts)
+        if bounds[i + 1] > bounds[i]
+    ]
     return out if len(out) >= 2 else []
 
 
@@ -79,7 +94,7 @@ def _prominent_minima(v: np.ndarray) -> list[int]:
         if not (v[i] <= v[i - 1] and v[i] < v[i + 1]):
             continue
         peaks = []
-        for step in (-1, 1):                              # walk out until the speed drops below this minimum
+        for step in (-1, 1):  # walk out until the speed drops below this minimum
             j, top = i, v[i]
             while 0 <= j + step < len(v) and v[j + step] >= v[i]:
                 j += step
@@ -100,10 +115,16 @@ def detect_splits(dist, speed, length: float) -> list[Split]:
     grid = np.arange(0.0, length, GRID_M)
     raw = np.interp(grid, d, v)
     pad = SMOOTH_PTS // 2
-    minima = _prominent_minima(np.convolve(np.pad(raw, pad, mode="edge"), np.ones(SMOOTH_PTS) / SMOOTH_PTS, "valid"))
+    minima = _prominent_minima(
+        np.convolve(np.pad(raw, pad, mode="edge"), np.ones(SMOOTH_PTS) / SMOOTH_PTS, "valid")
+    )
     if not minima:
         return []
-    bounds = [0.0] + [float(grid[a + int(np.argmax(raw[a:b + 1]))]) for a, b in zip(minima, minima[1:])] + [float(length)]
+    bounds = (
+        [0.0]
+        + [float(grid[a + int(np.argmax(raw[a : b + 1]))]) for a, b in zip(minima, minima[1:])]
+        + [float(length)]
+    )
     return [Split(f"T{i + 1}", bounds[i], bounds[i + 1]) for i in range(len(minima))]
 
 
@@ -122,13 +143,15 @@ def _brake_onset(d, brake: np.ndarray, min_at: float, prev_min_at: float):
     """Start of the braking zone that leads into the slowest point at min_at, wherever it starts (a split
     boundary can sit inside a braking zone). The zone must end after the previous split's slowest point
     (else it was for that corner) and within BRAKE_LOOKBACK_M before this one; otherwise None."""
-    idx = np.nonzero((brake >= BRAKE_ON) & (d > prev_min_at) & (d <= min_at) & (d >= min_at - BRAKE_LOOKBACK_M))[0]
+    idx = np.nonzero(
+        (brake >= BRAKE_ON) & (d > prev_min_at) & (d <= min_at) & (d >= min_at - BRAKE_LOOKBACK_M)
+    )[0]
     if not len(idx):
         return None
     last = j = idx[-1]
     while j > 0 and brake[j - 1] > BRAKE_HOLD:
         j -= 1
-    first_firm = j + int(np.argmax(brake[j:last + 1] >= BRAKE_ON))
+    first_firm = j + int(np.argmax(brake[j : last + 1] >= BRAKE_ON))
     return _num(d[first_firm], 1)
 
 
@@ -150,7 +173,7 @@ def _worst_slip(d, ratios: np.ndarray, names: list[str], mask: np.ndarray, lock:
         length = d[b] - d[a]
         if length < SLIP_MIN_M:
             continue
-        seg = ratios[:, a:b + 1]
+        seg = ratios[:, a : b + 1]
         if lock:
             slip = (1 - seg.min()) * 100
             wheels = [n for n, r in zip(names, seg) if r.min() < LOCK_RATIO]
@@ -158,7 +181,12 @@ def _worst_slip(d, ratios: np.ndarray, names: list[str], mask: np.ndarray, lock:
             slip = (seg.max() - 1) * 100
             wheels = [n for n, r in zip(names, seg) if r.max() > SPIN_RATIO]
         if worst is None or slip > worst["slip"]:
-            worst = {"wheels": " ".join(wheels), "at": _num(d[a], 1), "slip": int(round(slip)), "m": _num(length, 1)}
+            worst = {
+                "wheels": " ".join(wheels),
+                "at": _num(d[a], 1),
+                "slip": int(round(slip)),
+                "m": _num(length, 1),
+            }
     return worst
 
 
@@ -176,8 +204,14 @@ def corner_metrics(ch: dict, splits: list[Split]) -> list[dict | None]:
     present = [(n, k) for n, k in WHEELS if k in ch]
     names, ratios, locking, spinning = [n for n, _ in present], None, None, None
     if present:
-        ratios = np.vstack([np.nan_to_num(np.asarray(ch[k], dtype=float) / np.where(speed > 1, speed, np.nan), nan=1.0)
-                            for _, k in present])
+        ratios = np.vstack(
+            [
+                np.nan_to_num(
+                    np.asarray(ch[k], dtype=float) / np.where(speed > 1, speed, np.nan), nan=1.0
+                )
+                for _, k in present
+            ]
+        )
         fast = np.nan_to_num(speed) > SLIP_MIN_KMH
         if brake is not None:
             locking = fast & (brake >= BRAKE_ON) & (ratios.min(axis=0) < LOCK_RATIO)
@@ -189,7 +223,9 @@ def corner_metrics(ch: dict, splits: list[Split]) -> list[dict | None]:
         if not len(inside) or d[0] > s.start + EDGE_SLACK_M or d[-1] < s.end - EDGE_SLACK_M:
             rows.append(None)
             continue
-        imin = inside[np.nanargmin(speed[inside])] if np.isfinite(speed[inside]).any() else inside[0]
+        imin = (
+            inside[np.nanargmin(speed[inside])] if np.isfinite(speed[inside]).any() else inside[0]
+        )
         min_at = float(d_all[imin])
         brake_at = _brake_onset(d_all, brake, min_at, prev_min_at) if brake is not None else None
         row = {
@@ -203,23 +239,46 @@ def corner_metrics(ch: dict, splits: list[Split]) -> list[dict | None]:
         }
         if present:
             lock_from = min(s.start, brake_at) if brake_at is not None else s.start
-            row["lockup"] = (_worst_slip(d_all, ratios, names, locking & (d_all >= lock_from) & (d_all <= s.end), lock=True)
-                             if locking is not None else None)
-            row["spin"] = (_worst_slip(d_all, ratios, names, spinning & (d_all >= s.start) & (d_all <= s.end), lock=False)
-                           if spinning is not None else None)
+            row["lockup"] = (
+                _worst_slip(
+                    d_all,
+                    ratios,
+                    names,
+                    locking & (d_all >= lock_from) & (d_all <= s.end),
+                    lock=True,
+                )
+                if locking is not None
+                else None
+            )
+            row["spin"] = (
+                _worst_slip(
+                    d_all,
+                    ratios,
+                    names,
+                    spinning & (d_all >= s.start) & (d_all <= s.end),
+                    lock=False,
+                )
+                if spinning is not None
+                else None
+            )
         rows.append(row)
         prev_min_at = min_at
     return rows
 
 
-def best_per_split(rows_by_lap: dict[str, list[dict | None]], clean: set[str]) -> tuple[list[dict | None], float | None]:
+def best_per_split(
+    rows_by_lap: dict[str, list[dict | None]], clean: set[str]
+) -> tuple[list[dict | None], float | None]:
     """The fastest clean run of every split ({"lap": id, **metrics}) and their total, the theoretical best
     (None unless every split has a clean run)."""
     n = max((len(r) for r in rows_by_lap.values()), default=0)
     best = []
     for i in range(n):
-        runs = [(rows[i]["time"], lap) for lap, rows in rows_by_lap.items()
-                if lap in clean and i < len(rows) and rows[i] and rows[i]["time"] is not None]
+        runs = [
+            (rows[i]["time"], lap)
+            for lap, rows in rows_by_lap.items()
+            if lap in clean and i < len(rows) and rows[i] and rows[i]["time"] is not None
+        ]
         if runs:
             _, lap = min(runs)
             best.append({"lap": lap, **rows_by_lap[lap][i]})

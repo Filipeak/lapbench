@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from helpers import ac_pages
+
 from lapbench.sources import live_source
 from lapbench.sources.ac import install
 from lapbench.sources.ac.live import ACLiveSource
@@ -11,21 +12,60 @@ from lapbench.sources.ac.shm import SPageFileGraphic, SPageFilePhysics, SPageFil
 def test_struct_offsets():
     P, G, S = SPageFilePhysics, SPageFileGraphic, SPageFileStatic
     assert P.numberOfTyresOut.offset == 244
-    assert (G.completedLaps.offset, G.iLastTime.offset, G.normalizedCarPosition.offset,
-            G.carCoordinates.offset, G.isInPitLane.offset) == (132, 144, 248, 252, 276)
-    assert (S.track.offset, S.trackSPlineLength.offset, S.trackConfiguration.offset) == (134, 520, 524)
+    assert (
+        G.completedLaps.offset,
+        G.iLastTime.offset,
+        G.normalizedCarPosition.offset,
+        G.carCoordinates.offset,
+        G.isInPitLane.offset,
+    ) == (132, 144, 248, 252, 276)
+    assert (S.track.offset, S.trackSPlineLength.offset, S.trackConfiguration.offset) == (
+        134,
+        520,
+        524,
+    )
 
 
 def test_frame_from_pages_maps_fields():
-    f = frame_from_pages(*ac_pages(
-        gas=.5, brake=.25, gear=2, rpms=6000, steerAngle=-.3, speedKmh=123.4, numberOfTyresOut=3,
-        status=2, completedLaps=4, iLastTime=93456, normalizedCarPosition=.25, carCoordinates=(1, 2, 3),
-        session=0, track="ks_brands_hatch", trackConfiguration="gp", carModel="ks_mazda_mx5_cup",
-        trackSPlineLength=3908.0, playerName="Max", playerSurname="Speed"))
-    assert (f.gear, f.throttle, f.brake, f.rpm, f.off_track, f.live) == (1, .5, .25, 6000, True, True)
+    f = frame_from_pages(
+        *ac_pages(
+            gas=0.5,
+            brake=0.25,
+            gear=2,
+            rpms=6000,
+            steerAngle=-0.3,
+            speedKmh=123.4,
+            numberOfTyresOut=3,
+            status=2,
+            completedLaps=4,
+            iLastTime=93456,
+            normalizedCarPosition=0.25,
+            carCoordinates=(1, 2, 3),
+            session=0,
+            track="ks_brands_hatch",
+            trackConfiguration="gp",
+            carModel="ks_mazda_mx5_cup",
+            trackSPlineLength=3908.0,
+            playerName="Max",
+            playerSurname="Speed",
+        )
+    )
+    assert (f.gear, f.throttle, f.brake, f.rpm, f.off_track, f.live) == (
+        1,
+        0.5,
+        0.25,
+        6000,
+        True,
+        True,
+    )
     assert (f.completed_laps, f.last_lap_ms) == (4, 93456)
-    assert abs(f.steer + .3) < 1e-6 and abs(f.speed - 123.4) < 1e-4
-    assert (f.session.source, f.session.track, f.session.layout, f.session.car) == ("ac", "ks_brands_hatch", "gp", "ks_mazda_mx5_cup")
+    assert abs(f.steer + 0.3) < 1e-6 and abs(f.speed - 123.4) < 1e-4
+    assert (f.session.source, f.session.track, f.session.layout, f.session.car) == (
+        "ac",
+        "ks_brands_hatch",
+        "gp",
+        "ks_mazda_mx5_cup",
+    )
     assert (f.session.session_type, f.session.driver) == ("practice", "Max Speed")
     assert (f.x, f.y, f.z, f.track_length) == (1, 2, 3, 3908.0)
 
@@ -53,7 +93,9 @@ def test_pit_flags_and_missing_track_length():
 
 
 def test_names_callback():
-    f = frame_from_pages(*ac_pages(status=2, track="t", carModel="c"), names=lambda t, l, c: ("Track", "Car"))
+    f = frame_from_pages(
+        *ac_pages(status=2, track="t", carModel="c"), names=lambda t, l, c: ("Track", "Car")
+    )
     assert (f.session.track_name, f.session.car_name) == ("Track", "Car")
 
 
@@ -64,7 +106,9 @@ def test_find_ac_root_from_vdf(tmp_path, monkeypatch):
     escaped = str(lib2).replace("\\", "\\\\")
     (steam / "steamapps" / "libraryfolders.vdf").write_text(
         '"libraryfolders"\n{\n\t"0"\n\t{\n\t\t"path"\t\t"C:\\nowhere"\n\t}\n'
-        f'\t"1"\n\t{{\n\t\t"path"\t\t"{escaped}"\n\t}}\n}}\n', encoding="utf-8")
+        f'\t"1"\n\t{{\n\t\t"path"\t\t"{escaped}"\n\t}}\n}}\n',
+        encoding="utf-8",
+    )
     monkeypatch.setattr(install, "_steam_path", lambda: steam)
     assert install.find_ac_root() == lib2 / "steamapps" / "common" / "assettocorsa"
 
@@ -83,7 +127,9 @@ def test_track_dir():
 def test_track_name_reads_lenient_ui_json(tmp_path):
     ui = tmp_path / "content" / "tracks" / "ks_brands_hatch" / "ui" / "gp"
     ui.mkdir(parents=True)
-    (ui / "ui_track.json").write_text('{"name": "Brands Hatch GP", "description": "a\tb"}', encoding="utf-8")
+    (ui / "ui_track.json").write_text(
+        '{"name": "Brands Hatch GP", "description": "a\tb"}', encoding="utf-8"
+    )
     assert install.track_name(tmp_path, "ks_brands_hatch", "gp") == "Brands Hatch GP"
     assert install.track_name(tmp_path, "nope", "") is None
 
@@ -126,18 +172,24 @@ def test_live_source_returns_none_when_reader_fails():
 
         def close(self):
             pass
+
     assert ACLiveSource(reader=Broken()).poll() is None
 
 
 def test_ac_live_source_registered():
     import lapbench.sources.ac  # noqa: F401  (registers the plugin)
+
     assert isinstance(live_source("ac"), ACLiveSource)
 
 
 def test_frame_wheel_speeds():
     import pytest
 
-    f = frame_from_pages(*ac_pages(status=2, wheelAngularSpeed=(-100, -100, -50, -50), tyreRadius=(.3, .3, .32, .32)))
+    f = frame_from_pages(
+        *ac_pages(
+            status=2, wheelAngularSpeed=(-100, -100, -50, -50), tyreRadius=(0.3, 0.3, 0.32, 0.32)
+        )
+    )
     assert f.wheel_speeds == pytest.approx((108.0, 108.0, 57.6, 57.6))
 
 

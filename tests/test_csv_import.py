@@ -1,6 +1,5 @@
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 from lapbench.sources import importer_for
@@ -28,19 +27,24 @@ def test_csv_import_one_lap(tmp_path):
 
 def test_csv_import_keeps_given_dist_and_lap_time(tmp_path):
     p = tmp_path / "lap.csv"
-    p.write_text("time,dist,speed,throttle,brake,steer,gear,rpm,x,y,z\n0,0,1,0,0,0,1,1,0,0,0\n1,7,1,0,0,0,1,1,0,0,0\n",
-                 encoding="utf-8")
+    p.write_text(
+        "time,dist,speed,throttle,brake,steer,gear,rpm,x,y,z\n0,0,1,0,0,0,1,1,0,0,0\n1,7,1,0,0,0,1,1,0,0,0\n",
+        encoding="utf-8",
+    )
     (lap,) = CsvImporter().load(p, lap_time_ms=1234)
     assert lap.channels["dist"][-1] == 7 and lap.meta.lap_time_ms == 1234
 
 
 def test_csv_missing_channel_raises(tmp_path):
     with pytest.raises(ValueError, match="missing columns: x"):
-        CsvImporter().load(_write(tmp_path / "bad.csv", header="time,speed,throttle,brake,steer,gear,rpm,y,z\n"))
+        CsvImporter().load(
+            _write(tmp_path / "bad.csv", header="time,speed,throttle,brake,steer,gear,rpm,y,z\n")
+        )
 
 
 def test_importer_for_picks_csv():
     import lapbench.sources.csv_import  # noqa: F401
+
     assert importer_for(Path("a.CSV")).name == "csv"
 
 
@@ -53,6 +57,8 @@ def test_csv_minimal_columns(tmp_path):
 
 def test_csv_g_force_columns_are_kept(tmp_path):
     p = tmp_path / "g.csv"
-    p.write_text("time,speed,x,z,g_lat,g_lon\n0,100,0,0,0.5,-1\n1,100,27.8,0,0.6,-1.1\n", encoding="utf-8")
+    p.write_text(
+        "time,speed,x,z,g_lat,g_lon\n0,100,0,0,0.5,-1\n1,100,27.8,0,0.6,-1.1\n", encoding="utf-8"
+    )
     (lap,) = CsvImporter().load(p)
     assert list(lap.channels["g_lat"]) == [0.5, 0.6] and list(lap.channels["g_lon"]) == [-1.0, -1.1]

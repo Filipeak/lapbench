@@ -1,4 +1,5 @@
 """Flask app: JSON API over the lap store, plus the static frontend."""
+
 from __future__ import annotations
 
 import json
@@ -16,13 +17,29 @@ from .storage import LapStore
 
 WEB_DIR = Path(__file__).parent / "web"
 MAX_GEOMETRY_POINTS = 1500
-DECIMALS = {"time": 3, "dist": 2, "speed": 2, "throttle": 3, "brake": 3, "steer": 4, "rpm": 0,
-            "x": 2, "y": 2, "z": 2, "delta": 3, "g_lat": 3, "g_lon": 3}
+DECIMALS = {
+    "time": 3,
+    "dist": 2,
+    "speed": 2,
+    "throttle": 3,
+    "brake": 3,
+    "steer": 4,
+    "rpm": 0,
+    "x": 2,
+    "y": 2,
+    "z": 2,
+    "delta": 3,
+    "g_lat": 3,
+    "g_lon": 3,
+}
 
 
 def _json(obj, status: int = 200) -> Response:
-    return Response(json.dumps(obj, allow_nan=False, separators=(",", ":")), status=status,
-                    mimetype="application/json")
+    return Response(
+        json.dumps(obj, allow_nan=False, separators=(",", ":")),
+        status=status,
+        mimetype="application/json",
+    )
 
 
 def _series(values, decimals: int | None) -> list:
@@ -42,17 +59,36 @@ def _xz(points: np.ndarray | None, step: int) -> dict | None:
 
 
 def _lap_summary(meta: LapMeta, tags: list[str]) -> dict:
-    return {"id": meta.id, "session_id": meta.session_id, "session_started": meta.session_started.isoformat(),
-            "lap_number": meta.lap_number, "lap_time_ms": meta.lap_time_ms, "valid": meta.valid,
-            "out_lap": meta.out_lap, "in_lap": meta.in_lap, "tags": tags, "track_length": meta.track_length}
+    return {
+        "id": meta.id,
+        "session_id": meta.session_id,
+        "session_started": meta.session_started.isoformat(),
+        "lap_number": meta.lap_number,
+        "lap_time_ms": meta.lap_time_ms,
+        "valid": meta.valid,
+        "out_lap": meta.out_lap,
+        "in_lap": meta.in_lap,
+        "tags": tags,
+        "track_length": meta.track_length,
+    }
 
 
 def _tracks(metas: list[LapMeta]) -> list[dict]:
     groups: dict[tuple, dict] = {}
     for m in metas:
-        g = groups.setdefault((m.source, m.track, m.layout), {
-            "source": m.source, "source_name": source_name(m.source), "track": m.track, "layout": m.layout, "track_name": None,
-            "cars": {}, "laps": 0, "last_recorded": m.session_started.isoformat()})
+        g = groups.setdefault(
+            (m.source, m.track, m.layout),
+            {
+                "source": m.source,
+                "source_name": source_name(m.source),
+                "track": m.track,
+                "layout": m.layout,
+                "track_name": None,
+                "cars": {},
+                "laps": 0,
+                "last_recorded": m.session_started.isoformat(),
+            },
+        )
         g["track_name"] = g["track_name"] or m.track_name
         g["laps"] += 1
         g["last_recorded"] = max(g["last_recorded"], m.session_started.isoformat())
@@ -88,7 +124,9 @@ def create_app(store: LapStore) -> Flask:
     @app.get("/api/laps")
     def laps():
         a = request.args
-        metas = store.list(source=a.get("source"), track=a.get("track"), layout=a.get("layout"), car=a.get("car"))
+        metas = store.list(
+            source=a.get("source"), track=a.get("track"), layout=a.get("layout"), car=a.get("car")
+        )
         tags = tag_laps(metas)
         sessions, seen = [], set()
         for m in metas:
@@ -108,13 +146,19 @@ def create_app(store: LapStore) -> Flask:
         ch = lap.channels
         delta = None
         if ref is not None:
-            delta = _series(compute_delta(ch["dist"], ch["time"], ref.channels["dist"], ref.channels["time"]),
-                            DECIMALS["delta"])
-        return _json({"id": lap_id,
-                      "channels": {k: _series(v, DECIMALS.get(k)) for k, v in ch.items()},
-                      "delta": delta})
+            delta = _series(
+                compute_delta(ch["dist"], ch["time"], ref.channels["dist"], ref.channels["time"]),
+                DECIMALS["delta"],
+            )
+        return _json(
+            {
+                "id": lap_id,
+                "channels": {k: _series(v, DECIMALS.get(k)) for k, v in ch.items()},
+                "delta": delta,
+            }
+        )
 
-    corner_cache: dict[tuple, tuple[tuple, dict]] = {}     # track+car -> (its splits, {lap id: rows})
+    corner_cache: dict[tuple, tuple[tuple, dict]] = {}  # track+car -> (its splits, {lap id: rows})
 
     @app.get("/api/corners")
     def corners():
@@ -146,19 +190,37 @@ def create_app(store: LapStore) -> Flask:
         for m in metas:
             if m.id not in rows_cache:
                 try:
-                    rows_cache[m.id] = corner_metrics(marker if m.id == marker_meta.id else store.load(m.id).channels, splits)
-                except KeyError:          # deleted since it was listed
+                    rows_cache[m.id] = corner_metrics(
+                        marker if m.id == marker_meta.id else store.load(m.id).channels, splits
+                    )
+                except KeyError:  # deleted since it was listed
                     continue
             rows[m.id] = rows_cache[m.id]
         best, theoretical = best_per_split(rows, {m.id for m in clean})
         out = []
         for s, r in zip(splits, rows.get(marker_meta.id, [])):
             at = (s.start + s.end) / 2 if s.straight or r is None else r["min_at"]
-            out.append({"name": s.name, "start": round(s.start, 1), "end": round(s.end, 1), "straight": s.straight,
-                        "x": value_at(marker, "x", at), "z": value_at(marker, "z", at)})
-        return _json({"kind": kind if splits else "none", "length": round(length, 1), "corners": out, "laps": rows,
-                      "best": best, "theoretical_best": theoretical,
-                      "best_lap": min(clean, key=lambda m: m.lap_time_ms).id if clean else None})
+            out.append(
+                {
+                    "name": s.name,
+                    "start": round(s.start, 1),
+                    "end": round(s.end, 1),
+                    "straight": s.straight,
+                    "x": value_at(marker, "x", at),
+                    "z": value_at(marker, "z", at),
+                }
+            )
+        return _json(
+            {
+                "kind": kind if splits else "none",
+                "length": round(length, 1),
+                "corners": out,
+                "laps": rows,
+                "best": best,
+                "theoretical_best": theoretical,
+                "best_lap": min(clean, key=lambda m: m.lap_time_ms).id if clean else None,
+            }
+        )
 
     @app.get("/api/geometry")
     def geometry():
@@ -168,7 +230,14 @@ def create_app(store: LapStore) -> Flask:
         if geom is None:
             abort(404)
         step = max(1, math.ceil(len(geom.center) / MAX_GEOMETRY_POINTS))
-        return _json({"length": geom.length, "name": geom.name, "center": _xz(geom.center, step),
-                      "left": _xz(geom.left, step), "right": _xz(geom.right, step)})
+        return _json(
+            {
+                "length": geom.length,
+                "name": geom.name,
+                "center": _xz(geom.center, step),
+                "left": _xz(geom.left, step),
+                "right": _xz(geom.right, step),
+            }
+        )
 
     return app

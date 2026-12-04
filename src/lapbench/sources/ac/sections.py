@@ -3,6 +3,7 @@
 Each [SECTION_n] has IN and OUT (fractions of the lap from the line) and TEXT (the corner's name).
 Kunos tracks ship one; many mod tracks don't.
 """
+
 from __future__ import annotations
 
 import configparser

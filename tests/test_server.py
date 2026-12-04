@@ -27,30 +27,65 @@ def client(demo_root):
 def strict(resp):
     def no_nan(token):
         raise AssertionError(f"non-finite value {token} in JSON")
+
     return json.loads(resp.data, parse_constant=no_nan)
 
 
 def test_tracks_endpoint(client):
     (t,) = strict(client.get("/api/tracks"))
-    assert (t["source"], t["track"], t["layout"], t["track_name"], t["laps"]) == ("demo", "demo_ring", "", "Demo Ring", 2)
-    assert t["cars"] == [{"car": "demo_car", "car_name": "Demo Car", "laps": 2}] and t["last_recorded"]
+    assert (t["source"], t["track"], t["layout"], t["track_name"], t["laps"]) == (
+        "demo",
+        "demo_ring",
+        "",
+        "Demo Ring",
+        2,
+    )
+    assert (
+        t["cars"] == [{"car": "demo_car", "car_name": "Demo Car", "laps": 2}] and t["last_recorded"]
+    )
 
 
 def test_laps_endpoint_filters_and_tags(client):
     body = strict(client.get(f"/api/laps?{Q}"))
     assert len(body["sessions"]) == 1 and len(body["laps"]) == 2
     lap = body["laps"][0]
-    assert set(lap) >= {"id", "session_id", "session_started", "lap_number", "lap_time_ms", "valid",
-                        "out_lap", "in_lap", "tags", "track_length"}
+    assert set(lap) >= {
+        "id",
+        "session_id",
+        "session_started",
+        "lap_number",
+        "lap_time_ms",
+        "valid",
+        "out_lap",
+        "in_lap",
+        "tags",
+        "track_length",
+    }
     assert sum("best" in l["tags"] for l in body["laps"]) == 1
-    assert strict(client.get("/api/laps?source=demo&track=demo_ring&layout=&car=other"))["laps"] == []
+    assert (
+        strict(client.get("/api/laps?source=demo&track=demo_ring&layout=&car=other"))["laps"] == []
+    )
 
 
 def test_lap_data_has_channels_and_delta(client):
     a, b = (l["id"] for l in strict(client.get(f"/api/laps?{Q}"))["laps"])
     body = strict(client.get(f"/api/laps/{a}/data?ref={b}"))
     ch = body["channels"]
-    assert set(ch) >= {"time", "dist", "speed", "throttle", "brake", "steer", "gear", "rpm", "x", "y", "z", "g_lat", "g_lon"}
+    assert set(ch) >= {
+        "time",
+        "dist",
+        "speed",
+        "throttle",
+        "brake",
+        "steer",
+        "gear",
+        "rpm",
+        "x",
+        "y",
+        "z",
+        "g_lat",
+        "g_lon",
+    }
     assert len(body["delta"]) == len(ch["dist"]) and isinstance(ch["gear"][0], int)
     assert strict(client.get(f"/api/laps/{a}/data"))["delta"] is None
     assert strict(client.get(f"/api/laps/{a}/data?ref={a}"))["delta"] is None
@@ -66,6 +101,7 @@ def test_lap_data_has_no_nan(client, demo_root, monkeypatch):
         lap.channels["speed"] = lap.channels["speed"].copy()
         lap.channels["speed"][5] = np.nan
         return lap
+
     monkeypatch.setattr(LapStore, "load", with_nan)
     body = strict(client.get(f"/api/laps/{lap_id}/data"))
     assert body["channels"]["speed"][5] is None
@@ -87,7 +123,9 @@ def test_geometry_endpoint(client):
 
 def test_geometry_without_edges(client, monkeypatch):
     centre = np.c_[np.cos(np.linspace(0, 6, 50)), np.sin(np.linspace(0, 6, 50))]
-    monkeypatch.setattr(DemoGeometryProvider, "get", lambda self, t, l: TrackGeometry(6.0, centre, None, None))
+    monkeypatch.setattr(
+        DemoGeometryProvider, "get", lambda self, t, l: TrackGeometry(6.0, centre, None, None)
+    )
     g = strict(client.get("/api/geometry?source=demo&track=bare&layout="))
     assert g["left"] is None and g["right"] is None and len(g["center"]["z"]) == 50
 
@@ -104,8 +142,11 @@ def test_index_served(client):
 
 def test_cli_import_saves_lap(tmp_path, monkeypatch):
     csv = tmp_path / "lap.csv"
-    csv.write_text("time,speed,throttle,brake,steer,gear,rpm,x,y,z\n0,50,1,0,0,2,4000,0,0,0\n"
-                   "1,50,1,0,0,2,4000,14,0,0\n", encoding="utf-8")
+    csv.write_text(
+        "time,speed,throttle,brake,steer,gear,rpm,x,y,z\n0,50,1,0,0,2,4000,0,0,0\n"
+        "1,50,1,0,0,2,4000,14,0,0\n",
+        encoding="utf-8",
+    )
     monkeypatch.setattr("lapbench.storage.DATA_DIR", tmp_path / "d")
     assert main(["import", str(csv), "--track", "spa"]) == 0
     (m,) = LapStore(tmp_path / "d").list()
@@ -119,6 +160,7 @@ def test_tracks_endpoint_has_source_name(client):
 
 def test_lap_data_only_present_channels(tmp_path):
     from helpers import make_meta
+
     from lapbench.model import REQUIRED_CHANNELS, Lap
 
     store = LapStore(tmp_path)
@@ -140,7 +182,7 @@ def test_cli_import_never_overwrites_an_earlier_import(tmp_path, monkeypatch):
     a, b = tmp_path / "a.csv", tmp_path / "b.csv"
     for p in (a, b):
         p.write_text("time,speed,x,z\n0,50,0,0\n1,50,14,0\n", encoding="utf-8")
-        os.utime(p, (1_790_000_000, 1_790_000_000))            # exported in the same second
+        os.utime(p, (1_790_000_000, 1_790_000_000))  # exported in the same second
     monkeypatch.setattr("lapbench.storage.DATA_DIR", tmp_path / "d")
     assert main(["import", str(a)]) == 0 and main(["import", str(b)]) == 0
     assert len(LapStore(tmp_path / "d").list()) == 2
@@ -154,9 +196,14 @@ def test_corners_endpoint_finds_corners_in_the_laps(client):
     first, last = body["corners"][0], body["corners"][-1]
     assert set(first) >= {"name", "start", "end", "straight", "x", "z"} and first["start"] == 0
     assert last["end"] == pytest.approx(body["length"], abs=0.1)
-    assert set(body["laps"]) == {l["id"] for l in laps} and all(len(r) == n for r in body["laps"].values())
+    assert set(body["laps"]) == {l["id"] for l in laps} and all(
+        len(r) == n for r in body["laps"].values()
+    )
     best = next(l for l in laps if "best" in l["tags"])
-    assert body["best_lap"] == best["id"] and body["theoretical_best"] <= best["lap_time_ms"] / 1000 + 0.01
+    assert (
+        body["best_lap"] == best["id"]
+        and body["theoretical_best"] <= best["lap_time_ms"] / 1000 + 0.01
+    )
     assert all(b["lap"] in body["laps"] for b in body["best"])
 
 
@@ -166,10 +213,19 @@ def test_corners_endpoint_uses_the_tracks_named_sections(client, monkeypatch):
     from lapbench.sources.base import TrackSection
 
     real = DemoGeometryProvider.get
-    monkeypatch.setattr(DemoGeometryProvider, "get", lambda self, t, l: replace(
-        real(self, t, l), sections=(TrackSection("A", .1, .3), TrackSection("Back Straight", .5, .8))))
+    monkeypatch.setattr(
+        DemoGeometryProvider,
+        "get",
+        lambda self, t, l: replace(
+            real(self, t, l),
+            sections=(TrackSection("A", 0.1, 0.3), TrackSection("Back Straight", 0.5, 0.8)),
+        ),
+    )
     body = strict(client.get(f"/api/corners?{Q}"))
-    assert body["kind"] == "sections" and [c["name"] for c in body["corners"]] == ["A", "Back Straight"]
+    assert body["kind"] == "sections" and [c["name"] for c in body["corners"]] == [
+        "A",
+        "Back Straight",
+    ]
     assert [c["straight"] for c in body["corners"]] == [False, True]
 
 

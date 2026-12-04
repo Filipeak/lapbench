@@ -3,15 +3,16 @@
 A plugin is any module or sub-package inside this package (lapbench/sources/<name>). It is found
 by load_plugins() and registers what it provides with the register_* functions below.
 """
+
 from __future__ import annotations
 
 import importlib
 import logging
 import pkgutil
 from argparse import ArgumentParser, Namespace
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 from .base import FileImporter, LiveSource, TrackGeometryProvider
 
@@ -21,19 +22,23 @@ _LIVE: dict[str, Callable[[], LiveSource]] = {}
 _GEOMETRY: dict[str, Callable[[], TrackGeometryProvider]] = {}
 _IMPORTERS: dict[str, FileImporter] = {}
 _NAMES: dict[str, str] = {}
-_COMMANDS: dict[str, "PluginCommand"] = {}
+_COMMANDS: dict[str, PluginCommand] = {}
 
 
 @dataclass(frozen=True)
 class PluginCommand:
     name: str
     help: str
-    configure: Callable[[ArgumentParser], None]      # add the command's arguments
-    run: Callable[[Namespace], int]                   # exit code
+    configure: Callable[[ArgumentParser], None]  # add the command's arguments
+    run: Callable[[Namespace], int]  # exit code
 
 
-def register_command(name: str, help: str, configure: Callable[[ArgumentParser], None],
-                     run: Callable[[Namespace], int]) -> None:
+def register_command(
+    name: str,
+    help: str,
+    configure: Callable[[ArgumentParser], None],
+    run: Callable[[Namespace], int],
+) -> None:
     """A plugin's own CLI command (e.g. a raw-capture tool), added to `lapbench <name>`."""
     _COMMANDS[name] = PluginCommand(name, help, configure, run)
 
@@ -58,6 +63,7 @@ def register_live_source(name: str):
     def deco(factory):
         _LIVE[name] = factory
         return factory
+
     return deco
 
 
@@ -65,6 +71,7 @@ def register_geometry(source: str):
     def deco(factory):
         _GEOMETRY[source] = factory
         return factory
+
     return deco
 
 
@@ -75,7 +82,9 @@ def register_importer(importer: FileImporter) -> FileImporter:
 
 def live_source(name: str) -> LiveSource:
     if name not in _LIVE:
-        raise ValueError(f"unknown live source {name!r}; known: {', '.join(sorted(_LIVE)) or 'none'}")
+        raise ValueError(
+            f"unknown live source {name!r}; known: {', '.join(sorted(_LIVE)) or 'none'}"
+        )
     return _LIVE[name]()
 
 

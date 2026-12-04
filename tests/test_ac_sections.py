@@ -1,6 +1,6 @@
 import pytest
-
 from helpers import circle_ai
+
 from lapbench.sources.ac.ai_file import ACGeometryProvider
 from lapbench.sources.ac.install import find_ac_root
 from lapbench.sources.ac.sections import read_sections
@@ -34,8 +34,11 @@ OUT=0.7
 def test_read_sections(tmp_path):
     p = tmp_path / "sections.ini"
     p.write_bytes(INI.encode("utf-8"))
-    assert read_sections(p) == (TrackSection("Pits Straight", 0.978, 1.0), TrackSection("Würth", 0.058, 0.098),
-                                TrackSection("SECTION_4", 0.6, 0.7))
+    assert read_sections(p) == (
+        TrackSection("Pits Straight", 0.978, 1.0),
+        TrackSection("Würth", 0.058, 0.098),
+        TrackSection("SECTION_4", 0.6, 0.7),
+    )
 
 
 def test_read_sections_latin1_and_missing(tmp_path):

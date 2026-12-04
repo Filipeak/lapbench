@@ -2,9 +2,10 @@ import threading
 from pathlib import Path
 
 from helpers import ac_pages, frame_to_pages, synthetic_frames
+
 from lapbench.__main__ import build_parser
-from lapbench.sources.ac.probe import CaptureWriter, capture, read_capture, replay_capture
 from lapbench.recorder import LapRecorder, run_recorder
+from lapbench.sources.ac.probe import CaptureWriter, capture, read_capture, replay_capture
 
 
 class FakeReader:
@@ -71,7 +72,9 @@ def test_run_recorder_waits_for_game():
 
     saved = []
     src = FakeSource(synthetic_frames(laps=1.2), stop)
-    run_recorder(src, LapRecorder(saved.append), hz=60, stop=stop, sleep=fake_sleep, clock=lambda: now[0])
+    run_recorder(
+        src, LapRecorder(saved.append), hz=60, stop=stop, sleep=fake_sleep, clock=lambda: now[0]
+    )
     assert len(saved) == 1 and abs(saved[0].meta.lap_time_ms - 60_000) <= 20
     assert min(sleeps) >= 0 and sleeps[:5] == [1.0] * 5
 
@@ -92,7 +95,14 @@ def test_run_recorder_survives_poll_errors():
         def close(self):
             pass
 
-    run_recorder(Flaky(), LapRecorder(lambda lap: None), hz=60, stop=stop, sleep=lambda dt: None, clock=lambda: 0.0)
+    run_recorder(
+        Flaky(),
+        LapRecorder(lambda lap: None),
+        hz=60,
+        stop=stop,
+        sleep=lambda dt: None,
+        clock=lambda: 0.0,
+    )
     assert len(calls) == 3
 
 

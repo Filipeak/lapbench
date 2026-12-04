@@ -1,4 +1,5 @@
 """Game-independent lap maths."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -8,9 +9,11 @@ def lap_distance(norm_pos: np.ndarray, track_length: float) -> np.ndarray:
     """Normalised track position -> metres from the line, unwrapping samples that straddle it."""
     p = np.asarray(norm_pos, dtype=float).copy()
     step = np.diff(p)
-    p[1:] += np.cumsum(step < -0.5) - np.cumsum(step > 0.5)   # make the position continuous across the line
+    p[1:] += np.cumsum(step < -0.5) - np.cumsum(
+        step > 0.5
+    )  # make the position continuous across the line
     if len(p) and p[0] > 0.5 and p[-1] > 1.5:
-        p -= 1.0                     # the lap counter ticked just before the position wrapped
+        p -= 1.0  # the lap counter ticked just before the position wrapped
     return np.maximum.accumulate(np.clip(p * track_length, 0.0, track_length))
 
 
@@ -25,7 +28,7 @@ def compute_delta(dist, time, ref_dist, ref_time) -> np.ndarray:
     """Time gained (-) or lost (+) against the reference lap at the same distance."""
     rd = np.maximum.accumulate(np.asarray(ref_dist, dtype=float))
     rt = np.asarray(ref_time, dtype=float)
-    keep = np.r_[True, np.diff(rd) > 0]          # first sample of every run of equal distance
+    keep = np.r_[True, np.diff(rd) > 0]  # first sample of every run of equal distance
     t = np.asarray(time, dtype=float)
     if not len(rd):
         return np.zeros_like(t)
@@ -64,5 +67,7 @@ def loop_normals(center: np.ndarray) -> np.ndarray:
 def track_edges(center: np.ndarray, side_left, side_right) -> tuple[np.ndarray, np.ndarray]:
     """(left, right) edges of a closed loop with per-point widths to each side."""
     normal = loop_normals(center)
-    return (center - normal * np.asarray(side_left, dtype=float)[:, None],
-            center + normal * np.asarray(side_right, dtype=float)[:, None])
+    return (
+        center - normal * np.asarray(side_left, dtype=float)[:, None],
+        center + normal * np.asarray(side_right, dtype=float)[:, None],
+    )

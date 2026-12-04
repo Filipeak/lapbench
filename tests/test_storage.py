@@ -2,8 +2,8 @@ from datetime import datetime
 
 import numpy as np
 import pytest
-
 from helpers import make_channels, make_meta
+
 from lapbench.model import REQUIRED_CHANNELS, Lap, make_session_id
 from lapbench.storage import LapStore
 
@@ -45,20 +45,30 @@ def test_load_unknown_lap_raises_keyerror(tmp_path):
 
 def _meta(session_started, lap_number, car="c1"):
     return make_meta(
-        session_id=make_session_id("ac", session_started), session_started=session_started,
-        lap_number=lap_number, car=car,
+        session_id=make_session_id("ac", session_started),
+        session_started=session_started,
+        lap_number=lap_number,
+        car=car,
     )
 
 
 def test_list_filters_and_sorts(tmp_path):
     older, newer = datetime(2026, 10, 19, 10, 0, 0), datetime(2026, 10, 20, 9, 0, 0)
     store = LapStore(tmp_path)
-    for meta in (_meta(older, 2), _meta(older, 3), _meta(newer, 3), _meta(newer, 2), _meta(newer, 4, car="c2")):
+    for meta in (
+        _meta(older, 2),
+        _meta(older, 3),
+        _meta(newer, 3),
+        _meta(newer, 2),
+        _meta(newer, 4, car="c2"),
+    ):
         store.save(Lap(meta, make_channels(10)))
     ids = [m.id for m in store.list(track="t", car="c1")]
     assert ids == [
-        "ac-20261020-090000-002", "ac-20261020-090000-003",
-        "ac-20261019-100000-002", "ac-20261019-100000-003",
+        "ac-20261020-090000-002",
+        "ac-20261020-090000-003",
+        "ac-20261019-100000-002",
+        "ac-20261019-100000-003",
     ]
     assert [m.car for m in store.list(car="c2")] == ["c2"]
 

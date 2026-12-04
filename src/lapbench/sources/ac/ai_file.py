@@ -3,6 +3,7 @@
 Format (version 7): header <4i> (version, n, lapTime, sampleCount); n x <4fi> (x, y, z, length, id);
 <i> extra count; n x <18f> where [5] = sideLeft and [6] = sideRight; trailing data ignored.
 """
+
 from __future__ import annotations
 
 import logging
@@ -25,8 +26,8 @@ _EXTRA = np.dtype(("<f4", 18))
 
 @dataclass
 class AiLine:
-    points: np.ndarray      # (n, 3) x, y, z
-    length: np.ndarray      # (n,) metres along the line
+    points: np.ndarray  # (n, 3) x, y, z
+    length: np.ndarray  # (n,) metres along the line
     side_left: np.ndarray
     side_right: np.ndarray
 
@@ -86,8 +87,12 @@ class ACGeometryProvider:
             return None
         edges = ai_edges(ai)
         return TrackGeometry(
-            length=float(ai.length[-1]), center=ai.points[:, [0, 2]],
-            left=edges[0] if edges else None, right=edges[1] if edges else None,
+            length=float(ai.length[-1]),
+            center=ai.points[:, [0, 2]],
+            left=edges[0] if edges else None,
+            right=edges[1] if edges else None,
             name=install.track_name(root, track, layout),
-            sections=read_sections(install.track_dir(root, track, layout) / "data" / "sections.ini"),
+            sections=read_sections(
+                install.track_dir(root, track, layout) / "data" / "sections.ini"
+            ),
         )

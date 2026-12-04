@@ -1,71 +1,124 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>lapbench</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M2 12 C5 2 11 2 14 12%22 fill=%22none%22 stroke=%22%233987e5%22 stroke-width=%222%22/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="/vendor/uPlot.min.css">
-  <link rel="stylesheet" href="/app.css">
-  <script src="/vendor/uPlot.iife.min.js"></script>
-  <script type="module" src="/js/main.js"></script>
-</head>
-<body>
-<div class="app" id="app">
-  <header class="top">
-    <span class="brand">lapbench</span>
-    <select class="chip" id="track" aria-label="Track"></select>
-    <select class="chip" id="car" aria-label="Car"></select>
-    <span class="spacer"></span>
-    <span class="seg" id="mode" role="group" aria-label="Horizontal axis">
-      <button class="on" data-m="dist">Distance</button><button data-m="time">Time</button>
-    </span>
-    <button class="btn" id="reset">Reset zoom</button>
-  </header>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>lapbench</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M2 12 C5 2 11 2 14 12%22 fill=%22none%22 stroke=%22%233987e5%22 stroke-width=%222%22/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/vendor/uPlot.min.css" />
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/vendor/uPlot.iife.min.js"></script>
+    <script type="module" src="/js/main.js"></script>
+  </head>
+  <body>
+    <div class="app" id="app">
+      <header class="top">
+        <span class="brand">lapbench</span>
+        <select class="chip" id="track" aria-label="Track"></select>
+        <select class="chip" id="car" aria-label="Car"></select>
+        <span class="spacer"></span>
+        <span class="seg" id="mode" role="group" aria-label="Horizontal axis">
+          <button class="on" data-m="dist">Distance</button><button data-m="time">Time</button>
+        </span>
+        <button class="btn" id="reset">Reset zoom</button>
+      </header>
 
-  <section class="empty panel" id="empty" hidden>
-    <h1>No laps yet</h1>
-    <p>Record with <code>lapbench run</code> — laps appear here automatically while you drive.</p>
-    <p>Import a file with <code>lapbench import FILE</code>, or run <code>lapbench demo</code> to see sample laps.</p>
-  </section>
-
-  <main id="main" hidden>
-    <div class="grid3">
-      <section class="panel">
-        <div class="panel-h"><span class="panel-t">Laps</span><span class="hint">tick to compare · click a lap to make it the reference</span></div>
-        <div class="laps-scroll"><table id="laps"><thead><tr><th></th><th>Lap</th><th>Time</th><th>Gap</th><th></th></tr></thead><tbody></tbody></table></div>
+      <section class="empty panel" id="empty" hidden>
+        <h1>No laps yet</h1>
+        <p>
+          Record with <code>lapbench run</code> — laps appear here automatically while you drive.
+        </p>
+        <p>
+          Import a file with <code>lapbench import FILE</code>, or run <code>lapbench demo</code> to
+          see sample laps.
+        </p>
       </section>
-      <section class="panel" id="map-panel">
-        <div class="panel-h"><span class="panel-t">Track</span><span class="hint">scroll to zoom · drag to move · hover the line for values</span></div>
-        <div class="map-wrap" id="mapwrap">
-          <svg id="map"></svg>
-          <div class="map-ctl">
-            <button id="maxbtn" title="Maximize (Esc to close)">⛶</button>
-            <button id="marksbtn" class="on" title="Hide the corner markers">◉</button>
-            <button id="gainbtn" title="Colour the line by time gained / lost">Δ</button>
-            <button data-z="0.7" title="Zoom in">+</button>
-            <button data-z="1.4" title="Zoom out">−</button>
-            <button data-z="fit" title="Fit whole track">⤢</button>
-          </div>
-          <div class="gain-legend" id="gain-legend" hidden></div>
-          <div class="ro ro-float" id="ro-max"></div>
+
+      <main id="main" hidden>
+        <div class="grid3">
+          <section class="panel">
+            <div class="panel-h">
+              <span class="panel-t">Laps</span
+              ><span class="hint">tick to compare · click a lap to make it the reference</span>
+            </div>
+            <div class="laps-scroll">
+              <table id="laps">
+                <thead>
+                  <tr>
+                    <th></th>
+                    <th>Lap</th>
+                    <th>Time</th>
+                    <th>Gap</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </section>
+          <section class="panel" id="map-panel">
+            <div class="panel-h">
+              <span class="panel-t">Track</span
+              ><span class="hint">scroll to zoom · drag to move · hover the line for values</span>
+            </div>
+            <div class="map-wrap" id="mapwrap">
+              <svg id="map"></svg>
+              <div class="map-ctl">
+                <button id="maxbtn" title="Maximize (Esc to close)">⛶</button>
+                <button id="marksbtn" class="on" title="Hide the corner markers">◉</button>
+                <button id="gainbtn" title="Colour the line by time gained / lost">Δ</button>
+                <button data-z="0.7" title="Zoom in">+</button>
+                <button data-z="1.4" title="Zoom out">−</button>
+                <button data-z="fit" title="Fit whole track">⤢</button>
+              </div>
+              <div class="gain-legend" id="gain-legend" hidden></div>
+              <div class="ro ro-float" id="ro-max"></div>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-h">
+              <span class="panel-t">At cursor</span><span class="hint mono" id="ro-x"></span>
+            </div>
+            <div class="ro" id="ro"></div>
+          </section>
         </div>
-      </section>
-      <section class="panel">
-        <div class="panel-h"><span class="panel-t">At cursor</span><span class="hint mono" id="ro-x"></span></div>
-        <div class="ro" id="ro"></div>
-      </section>
+        <section class="panel corners" id="corners-panel">
+          <div class="panel-h">
+            <button
+              class="fold"
+              id="corners-fold"
+              aria-expanded="true"
+              title="Collapse the Corners panel"
+            >
+              <span class="arrow"
+                ><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                  <path
+                    d="M3 4.5 6 7.5 9 4.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  /></svg></span
+              ><span class="panel-t">Corners</span></button
+            ><span class="cl-ctl" id="corner-ctl"></span><span class="spacer"></span
+            ><span class="cl-theo" id="corner-theo"></span>
+          </div>
+          <div class="corners-body">
+            <div id="corner-list"></div>
+            <div class="cc" id="corner-card"></div>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="ptog" id="plot-toggles" role="group" aria-label="Charts shown"></div>
+          <div class="plots" id="plots"></div>
+          <div class="gg" id="gg" hidden></div>
+        </section>
+      </main>
+      <div class="backdrop" id="backdrop"></div>
     </div>
-    <section class="panel corners" id="corners-panel">
-      <div class="panel-h"><button class="fold" id="corners-fold" aria-expanded="true" title="Collapse the Corners panel"><span class="arrow"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="panel-t">Corners</span></button><span class="cl-ctl" id="corner-ctl"></span><span class="spacer"></span><span class="cl-theo" id="corner-theo"></span></div>
-      <div class="corners-body">
-        <div id="corner-list"></div>
-        <div class="cc" id="corner-card"></div>
-      </div>
-    </section>
-    <section class="panel"><div class="ptog" id="plot-toggles" role="group" aria-label="Charts shown"></div><div class="plots" id="plots"></div><div class="gg" id="gg" hidden></div></section>
-  </main>
-  <div class="backdrop" id="backdrop"></div>
-</div>
-</body>
+  </body>
 </html>

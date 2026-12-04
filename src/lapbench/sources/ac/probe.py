@@ -3,14 +3,15 @@
 File format: a gzip stream of records, each `<dIII` (t, len physics, len graphics, len static)
 followed by the three page blobs. t is seconds since the capture started.
 """
+
 from __future__ import annotations
 
 import gzip
 import struct
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 from ...recorder import LapRecorder
 from .live import SAMPLE_HZ
@@ -39,8 +40,9 @@ class CaptureWriter:
         self._fh.close()
 
 
-def capture(reader, out: Path, seconds: float | None, hz: float = 60.0,
-            stop: threading.Event | None = None) -> int:
+def capture(
+    reader, out: Path, seconds: float | None, hz: float = 60.0, stop: threading.Event | None = None
+) -> int:
     stop = stop or threading.Event()
     t0 = time.perf_counter()
     next_tick = t0
@@ -59,12 +61,12 @@ def read_capture(path: Path) -> Iterator[tuple[float, bytes, bytes, bytes]]:
     with gzip.open(path, "rb") as fh:
         while header := fh.read(_HEADER.size):
             if len(header) < _HEADER.size:
-                return                      # truncated tail (capture killed mid-write)
+                return  # truncated tail (capture killed mid-write)
             t, lp, lg, ls = _HEADER.unpack(header)
             blob = fh.read(lp + lg + ls)
             if len(blob) < lp + lg + ls:
                 return
-            yield t, blob[:lp], blob[lp:lp + lg], blob[lp + lg:]
+            yield t, blob[:lp], blob[lp : lp + lg], blob[lp + lg :]
 
 
 def replay_capture(path: Path, recorder: LapRecorder) -> None:
@@ -74,8 +76,12 @@ def replay_capture(path: Path, recorder: LapRecorder) -> None:
 
 
 def configure_command(parser) -> None:
-    parser.add_argument("--out", type=Path, required=True, help="capture file, e.g. captures/first.acprobe.gz")
-    parser.add_argument("--seconds", type=float, help="stop after this many seconds (default: Ctrl+C)")
+    parser.add_argument(
+        "--out", type=Path, required=True, help="capture file, e.g. captures/first.acprobe.gz"
+    )
+    parser.add_argument(
+        "--seconds", type=float, help="stop after this many seconds (default: Ctrl+C)"
+    )
 
 
 def run_command(args) -> int:

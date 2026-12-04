@@ -28,13 +28,18 @@ export function renderLapsPanel(tbody, state, colors) {
   const full = ticked.length >= MAX_TICKED;
   const rows = [];
   for (const s of sessions) {
-    rows.push(`<tr class="sess"><td colspan="5">${escapeHtml(fmtSessionHeader(s.started))}</td></tr>`);
+    rows.push(
+      `<tr class="sess"><td colspan="5">${escapeHtml(fmtSessionHeader(s.started))}</td></tr>`,
+    );
     for (const lap of laps.filter(l => l.session_id === s.id)) {
       const on = ticked.includes(lap.id);
       const color = colors.colorOf(lap.id);
-      const tags = lap.tags.map(t => `<span class="tag ${TAG_CLASS[t] || ''}">${escapeHtml(t)}</span>`);
+      const tags = lap.tags.map(
+        t => `<span class="tag ${TAG_CLASS[t] || ''}">${escapeHtml(t)}</span>`,
+      );
       if (lap.id === refId) tags.unshift('<span class="tag ref">ref</span>');
-      const gap = !ref || lap.id === refId ? '—' : fmtDelta((lap.lap_time_ms - ref.lap_time_ms) / 1000);
+      const gap =
+        !ref || lap.id === refId ? '—' : fmtDelta((lap.lap_time_ms - ref.lap_time_ms) / 1000);
       const disabled = !on && full;
       rows.push(`<tr class="lap ${on ? '' : 'off'}" data-id="${escapeHtml(lap.id)}">
         <td><input type="checkbox" ${on ? 'checked' : ''} ${disabled ? 'disabled title="Compare up to 4 laps"' : ''} aria-label="Compare lap ${lap.lap_number}">${color ? `<span class="sw" style="background:${color}"></span>` : ''}</td>
@@ -61,7 +66,7 @@ export function bindLapsPanel(tbody, state, colors) {
     const row = e.target.closest('tr.lap');
     if (!row) return;
     if (e.target.matches('input[type=checkbox]')) {
-      e.preventDefault();          // re-render decides the checked state
+      e.preventDefault(); // re-render decides the checked state
       toggle(row.dataset.id, false);
     } else {
       toggle(row.dataset.id, true);

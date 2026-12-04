@@ -2,9 +2,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GAIN_COLORS, gainLevels, gainRate, rateScale } from '../gainLine.js';
 
-const dist = Array.from({ length: 401 }, (_, i) => i * 5);          // 0..2000 m every 5 m
+const dist = Array.from({ length: 401 }, (_, i) => i * 5); // 0..2000 m every 5 m
 // losing 0.2 s between 500 and 700 m, gaining 0.1 s between 1200 and 1300 m, level elsewhere
-const delta = dist.map(d => (d < 500 ? 0 : d < 700 ? (d - 500) / 1000 : d < 1200 ? 0.2 : d < 1300 ? 0.2 - (d - 1200) / 1000 : 0.1));
+const delta = dist.map(d =>
+  d < 500
+    ? 0
+    : d < 700
+      ? (d - 500) / 1000
+      : d < 1200
+        ? 0.2
+        : d < 1300
+          ? 0.2 - (d - 1200) / 1000
+          : 0.1,
+);
 
 test('gain rate: + where the delta grows (losing), − where it shrinks, 0 where level', () => {
   const r = gainRate(dist, delta, 30);

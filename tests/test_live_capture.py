@@ -4,6 +4,7 @@ What was driven: the car appears on track, ESC -> return to pits, full steering 
 the pit box, out lap, a lap with an 8 s pause, a clean lap, several front lock-ups. Trimmed to every 4th record
 (15 Hz) and the driver name blanked. Baku never reports tyres off track; cuts are covered by Silverstone below.
 """
+
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +21,11 @@ FIXTURE = Path(__file__).parent / "fixtures" / "ac_baku_rb21.acprobe.gz"
 
 @pytest.fixture(scope="module")
 def frames():
-    return [f for f in (frame_from_pages(p, g, s) for _, p, g, s in read_capture(FIXTURE)) if f is not None]
+    return [
+        f
+        for f in (frame_from_pages(p, g, s) for _, p, g, s in read_capture(FIXTURE))
+        if f is not None
+    ]
 
 
 @pytest.fixture(scope="module")
@@ -36,19 +41,30 @@ def _arr(frames, name):
 
 def test_session_identity(frames):
     s = frames[-1].session
-    assert (s.source, s.track, s.layout, s.car, s.session_type) == ("ac", "baku_2022", "", "red_bull_rb21_s2", "practice")
+    assert (s.source, s.track, s.layout, s.car, s.session_type) == (
+        "ac",
+        "baku_2022",
+        "",
+        "red_bull_rb21_s2",
+        "practice",
+    )
     assert abs(frames[-1].track_length - 5940.4) < 1
 
 
 def test_laps_match_the_game(laps):
-    assert [(l.meta.lap_number, l.meta.out_lap, l.meta.valid) for l in laps] == [(1, True, True), (2, False, True),
-                                                                                (3, False, True)]
-    assert [l.meta.lap_time_ms for l in laps[1:]] == [127_737, 114_606]      # AC's own lap times
+    assert [(l.meta.lap_number, l.meta.out_lap, l.meta.valid) for l in laps] == [
+        (1, True, True),
+        (2, False, True),
+        (3, False, True),
+    ]
+    assert [l.meta.lap_time_ms for l in laps[1:]] == [127_737, 114_606]  # AC's own lap times
 
 
 def test_out_lap_after_return_to_pits_starts_in_the_box(laps):
     out = laps[0]
-    assert out.channels["dist"][0] < 200 and out.channels["speed"][0] < 1         # pit box at 0.0276 of the lap
+    assert (
+        out.channels["dist"][0] < 200 and out.channels["speed"][0] < 1
+    )  # pit box at 0.0276 of the lap
     assert abs(out.meta.lap_time_ms / 1000 - out.channels["time"][-1]) < 0.05
 
 
@@ -64,7 +80,7 @@ def test_steering_is_normalised_full_lock(frames):
 def test_gear_numbering_reverse_neutral_first(frames):
     box = [f for f in frames if f.in_pit_lane and f.speed < 1]
     assert {-1, 0, 1} <= {f.gear for f in box}
-    assert max(f.gear for f in frames) == 8                                      # 8-speed F1 gearbox
+    assert max(f.gear for f in frames) == 8  # 8-speed F1 gearbox
 
 
 def _wheel_ratios(frames, keep):
@@ -103,7 +119,11 @@ SILVERSTONE = Path(__file__).parent / "fixtures" / "ac_silverstone_rb21.acprobe.
 
 @pytest.fixture(scope="module")
 def silverstone_frames():
-    return [f for f in (frame_from_pages(p, g, s) for _, p, g, s in read_capture(SILVERSTONE)) if f is not None]
+    return [
+        f
+        for f in (frame_from_pages(p, g, s) for _, p, g, s in read_capture(SILVERSTONE))
+        if f is not None
+    ]
 
 
 @pytest.fixture(scope="module")
@@ -115,7 +135,9 @@ def silverstone_laps():
 
 def test_silverstone_lap_times_and_cuts(silverstone_laps):
     assert [(l.meta.lap_number, l.meta.lap_time_ms, l.meta.valid) for l in silverstone_laps] == [
-        (2, 104_270, False), (3, 93_297, True)]
+        (2, 104_270, False),
+        (3, 93_297, True),
+    ]
 
 
 def test_off_track_means_three_or_more_wheels_off():
@@ -125,7 +147,9 @@ def test_off_track_means_three_or_more_wheels_off():
     for _, p, g, s in read_capture(SILVERSTONE):
         f = frame_from_pages(p, g, s)
         if f is not None and f.live:
-            by_count.setdefault(SPageFilePhysics.from_buffer_copy(p).numberOfTyresOut, set()).add(f.off_track)
+            by_count.setdefault(SPageFilePhysics.from_buffer_copy(p).numberOfTyresOut, set()).add(
+                f.off_track
+            )
     assert by_count == {0: {False}, 1: {False}, 2: {False}, 3: {True}, 4: {True}}
 
 

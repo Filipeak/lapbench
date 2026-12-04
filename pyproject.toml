@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = ["numpy", "flask"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "ruff"]
 
 [project.scripts]
 lapbench = "lapbench.__main__:main"
@@ -23,3 +23,9 @@ lapbench = ["web/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]

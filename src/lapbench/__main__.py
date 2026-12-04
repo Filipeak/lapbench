@@ -4,6 +4,7 @@ Recording and analysis are separate processes that share nothing but the lap fil
 storage.DATA_DIR:
 `lapbench record ac` writes a file per finished lap, `lapbench serve` reads whatever files exist.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -17,24 +18,30 @@ from . import storage
 from .model import Lap, describe_lap
 from .storage import LapStore
 
-HOST, PORT = "127.0.0.1", 8765      # hardcoded on purpose (no config file)
+HOST, PORT = "127.0.0.1", 8765  # hardcoded on purpose (no config file)
 
 
 def build_parser() -> argparse.ArgumentParser:
     from .sources import live_source_names, load_plugins, plugin_commands
 
     load_plugins()
-    p = argparse.ArgumentParser(prog="lapbench", description="Record, import and analyse racing laps.")
+    p = argparse.ArgumentParser(
+        prog="lapbench", description="Record, import and analyse racing laps."
+    )
     sub = p.add_subparsers(dest="command", required=True)
 
-    rec = sub.add_parser("record", aliases=["recorder"], help="record laps from a live source into the data folder")
+    rec = sub.add_parser(
+        "record", aliases=["recorder"], help="record laps from a live source into the data folder"
+    )
     rec.add_argument("source", help=f"live source plugin ({', '.join(live_source_names())})")
 
     sub.add_parser("serve", help="serve the web app; it picks up new lap files as they appear")
 
     imp = sub.add_parser("import", help="import laps from a file")
     imp.add_argument("file", type=Path)
-    imp.add_argument("--source", help="source id stored with the imported laps (default: the importer's)")
+    imp.add_argument(
+        "--source", help="source id stored with the imported laps (default: the importer's)"
+    )
     imp.add_argument("--track")
     imp.add_argument("--layout")
     imp.add_argument("--car")
@@ -68,7 +75,10 @@ def cmd_record(args) -> int:
         return 2
     recorder = _make_recorder(LapStore(storage.DATA_DIR), source)
     stop = threading.Event()
-    print(f"recording from {args.source} into {storage.DATA_DIR} - drive! (Ctrl+C to stop)", flush=True)
+    print(
+        f"recording from {args.source} into {storage.DATA_DIR} - drive! (Ctrl+C to stop)",
+        flush=True,
+    )
     try:
         run_recorder(source, recorder, source.sample_hz, stop)
     except KeyboardInterrupt:
@@ -86,7 +96,10 @@ def cmd_serve(args) -> int:
 
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
     server = make_server(HOST, PORT, create_app(LapStore(storage.DATA_DIR)), threaded=True)
-    print(f"lapbench is running at http://{HOST}:{PORT}/  (laps from {storage.DATA_DIR}; Ctrl+C to stop)", flush=True)
+    print(
+        f"lapbench is running at http://{HOST}:{PORT}/  (laps from {storage.DATA_DIR}; Ctrl+C to stop)",
+        flush=True,
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -102,11 +115,15 @@ def cmd_import(args) -> int:
     store = LapStore(storage.DATA_DIR)
     try:
         importer = importer_for(args.file)
-        laps = importer.load(args.file, source=args.source, track=args.track, layout=args.layout, car=args.car)
+        laps = importer.load(
+            args.file, source=args.source, track=args.track, layout=args.layout, car=args.car
+        )
     except (OSError, ValueError) as exc:
         print(f"cannot import {args.file}: {exc}", file=sys.stderr)
         return 1
-    session_ids: dict[str, str] = {}    # the store hands out the ids, so an import never overwrites a lap
+    session_ids: dict[
+        str, str
+    ] = {}  # the store hands out the ids, so an import never overwrites a lap
     for lap in laps:
         m = lap.meta
         if m.session_id not in session_ids:

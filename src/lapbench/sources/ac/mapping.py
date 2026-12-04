@@ -13,9 +13,10 @@ ks_silverstone gp):
 - a lap counts as cut once CUT_TYRES_OUT or more wheels are off track (AC's "two wheels on track"); AC counts
   only surfaces the track marks invalid, so tarmac run-off is never "off" (baku_2022 never reports any)
 """
+
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from ..base import Frame, SessionKey
 from .shm import AC_LIVE, AC_OFF, SESSION_TYPES, SPageFileGraphic, SPageFilePhysics, SPageFileStatic
@@ -27,7 +28,9 @@ CUT_TYRES_OUT = 3
 NamesLookup = Callable[[str, str, str], tuple[str | None, str | None]]
 
 
-def frame_from_pages(phys: bytes, graph: bytes, static: bytes, names: NamesLookup | None = None) -> Frame | None:
+def frame_from_pages(
+    phys: bytes, graph: bytes, static: bytes, names: NamesLookup | None = None
+) -> Frame | None:
     g = SPageFileGraphic.from_buffer_copy(graph)
     if g.status == AC_OFF:
         return None
@@ -36,20 +39,41 @@ def frame_from_pages(phys: bytes, graph: bytes, static: bytes, names: NamesLooku
     track, layout, car = s.track, s.trackConfiguration, s.carModel
     track_name, car_name = names(track, layout, car) if names else (None, None)
     session = SessionKey(
-        source="ac", track=track, layout=layout, car=car,
+        source="ac",
+        track=track,
+        layout=layout,
+        car=car,
         session_type=SESSION_TYPES.get(g.session, "unknown"),
         driver=f"{s.playerName} {s.playerSurname}".strip(),
-        track_name=track_name, car_name=car_name,
+        track_name=track_name,
+        car_name=car_name,
     )
     x, y, z = g.carCoordinates
     radii = list(s.tyreRadius)
-    wheels = (tuple(abs(w) * r * 3.6 for w, r in zip(p.wheelAngularSpeed, radii))
-              if any(r > 0 for r in radii) else None)
+    wheels = (
+        tuple(abs(w) * r * 3.6 for w, r in zip(p.wheelAngularSpeed, radii))
+        if any(r > 0 for r in radii)
+        else None
+    )
     return Frame(
-        live=g.status == AC_LIVE, session=session, completed_laps=g.completedLaps,
-        last_lap_ms=g.iLastTime or None, in_pit_lane=bool(g.isInPitLane or g.isInPit),
-        off_track=p.numberOfTyresOut >= CUT_TYRES_OUT, norm_pos=g.normalizedCarPosition,
-        track_length=s.trackSPlineLength or None, speed=p.speedKmh, throttle=p.gas, brake=p.brake,
-        steer=p.steerAngle * STEER_SCALE, gear=p.gear - GEAR_OFFSET, rpm=float(p.rpms), x=x, y=y, z=z,
-        wheel_speeds=wheels, g_lat=-p.accG[0], g_lon=p.accG[2],
+        live=g.status == AC_LIVE,
+        session=session,
+        completed_laps=g.completedLaps,
+        last_lap_ms=g.iLastTime or None,
+        in_pit_lane=bool(g.isInPitLane or g.isInPit),
+        off_track=p.numberOfTyresOut >= CUT_TYRES_OUT,
+        norm_pos=g.normalizedCarPosition,
+        track_length=s.trackSPlineLength or None,
+        speed=p.speedKmh,
+        throttle=p.gas,
+        brake=p.brake,
+        steer=p.steerAngle * STEER_SCALE,
+        gear=p.gear - GEAR_OFFSET,
+        rpm=float(p.rpms),
+        x=x,
+        y=y,
+        z=z,
+        wheel_speeds=wheels,
+        g_lat=-p.accG[0],
+        g_lon=p.accG[2],
     )

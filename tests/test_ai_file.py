@@ -1,14 +1,20 @@
 import numpy as np
 import pytest
-
 from helpers import circle_ai, write_ai_file
+
 from lapbench.sources import geometry_provider
 from lapbench.sources.ac.ai_file import ACGeometryProvider, ai_edges, read_ai_line
 from lapbench.sources.ac.install import find_ac_root
 
 
 def test_read_ai_line_parses_points_and_sides(tmp_path):
-    p = write_ai_file(tmp_path / "fast_lane.ai", [(1, 2, 3), (4, 5, 6), (7, 8, 9)], [0, 5, 10], [1, 2, 3], [4, 5, 6])
+    p = write_ai_file(
+        tmp_path / "fast_lane.ai",
+        [(1, 2, 3), (4, 5, 6), (7, 8, 9)],
+        [0, 5, 10],
+        [1, 2, 3],
+        [4, 5, 6],
+    )
     ai = read_ai_line(p)
     assert ai.points.shape == (3, 3) and np.allclose(ai.points[1], (4, 5, 6))
     assert np.allclose(ai.length, (0, 5, 10))
@@ -17,8 +23,8 @@ def test_read_ai_line_parses_points_and_sides(tmp_path):
 
 def test_edges_orientation(tmp_path):
     left, right = ai_edges(read_ai_line(circle_ai(tmp_path / "a.ai", left=4.0, right=6.0)))
-    assert np.allclose(np.hypot(*right.T), 94, atol=.5)
-    assert np.allclose(np.hypot(*left.T), 104, atol=.5)
+    assert np.allclose(np.hypot(*right.T), 94, atol=0.5)
+    assert np.allclose(np.hypot(*left.T), 104, atol=0.5)
 
 
 def test_zero_sides_gives_no_edges(tmp_path):
@@ -55,6 +61,7 @@ def test_provider_corrupt_file_returns_none(tmp_path):
 
 def test_ac_geometry_registered(tmp_path):
     import lapbench.sources.ac  # noqa: F401
+
     assert isinstance(geometry_provider("ac"), ACGeometryProvider)
 
 

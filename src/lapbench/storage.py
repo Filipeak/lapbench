@@ -1,4 +1,5 @@
 """One compressed .npz file per lap: root/laps/<session_id>/lap_<NNN>.npz."""
+
 from __future__ import annotations
 
 import json

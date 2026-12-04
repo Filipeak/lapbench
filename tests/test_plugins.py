@@ -1,8 +1,5 @@
 import logging
 
-import pytest
-
-from lapbench.__main__ import main
 from lapbench.sources import load_plugins, source_name
 
 

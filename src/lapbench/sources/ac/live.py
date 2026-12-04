@@ -1,9 +1,9 @@
 """Live AC source: shared memory -> Frame."""
+
 from __future__ import annotations
 
 import logging
 from functools import lru_cache
-
 from pathlib import Path
 
 from ..base import Frame
@@ -13,7 +13,7 @@ from .shm import SharedMemoryReader
 
 log = logging.getLogger(__name__)
 
-SAMPLE_HZ = 60.0     # recording rate; AC publishes at its physics rate (~333 Hz), 60-120 is plenty
+SAMPLE_HZ = 60.0  # recording rate; AC publishes at its physics rate (~333 Hz), 60-120 is plenty
 
 
 class ACLiveSource:
