@@ -19,7 +19,8 @@ Assetto Corsa is supported out of the box. Other games can be added as source pl
 - **G-G circle**: sideways against forward/back G for every lap you compare.
 - **Corners**: the time gained or lost in each corner against the reference lap or against your
   best run of that corner, with entry, slowest and exit speed, braking point and where full
-  throttle comes back. Click a corner in the list to zoom the plots and the map to it.
+  throttle comes back. Click a corner, in the list or on the map, to zoom the plots and the map
+  to it.
 - **Theoretical best**: your best run of every corner from all your clean laps, added up.
 - **Consistency**: how far a typical clean lap is from your best in each corner, so you can sort
   by where you are least consistent.

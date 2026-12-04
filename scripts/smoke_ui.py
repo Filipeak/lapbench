@@ -152,6 +152,13 @@ def demo_checks(dom):
     # Two track edges plus one line per ticked lap.
     expected_polylines = 2 + ticked_laps(dom)
 
+    # The cursor dots (one per ticked lap, shown or hidden) sit above the corner dots and land
+    # right on them while hovering, so they must let clicks through.
+    cursor_dots = [dot for dot in svg.find_all(tag="circle") if "visibility" in dot.attrs]
+    clicks_reach_corners = bool(cursor_dots) and all(
+        dot.parent.attrs.get("pointer-events") == "none" for dot in cursor_dots
+    )
+
     return [
         (f"{DEMO_CHARTS} uPlot charts", len(charts) == DEMO_CHARTS),
         ("readout panel rendered", bool(dom.find(id="ro").all_text().strip())),
@@ -167,6 +174,7 @@ def demo_checks(dom):
         ("G-G circle shown under the plots", gg_shown),
         ("corner list has rows", len(corner_list.find_all(cls="corner")) >= 3),
         ("corner dots on the map", len(svg.find_all(cls="corner-dot")) >= 3),
+        ("cursor dots let clicks through to the corner dots", clicks_reach_corners),
         ("theoretical best shown", "Theoretical best" in dom.find(id="corner-theo").all_text()),
         (
             "a show / hide chip per chart + G-G, plus All / None",

@@ -233,7 +233,9 @@ export function createTrackMap(
   const gTrack = svgEl('g', {}, svg);
   const gLaps = svgEl('g', {}, svg);
   const gCorners = svgEl('g', {}, svg);
-  const gDots = svgEl('g', {}, svg);
+  // the cursor dots only show where the cursor is; hovering puts them right on top of a corner
+  // dot, so clicks must go through them
+  const gDots = svgEl('g', { 'pointer-events': 'none' }, svg);
 
   // track edges and centre line: {left, right, center}, each {x, z}
   let geometry = null;
