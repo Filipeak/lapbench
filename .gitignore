@@ -1,8 +1,9 @@
 .venv/
-data/
-captures/
-.superpowers/
 __pycache__/
 *.egg-info/
 .pytest_cache/
-.playwright-mcp/
+.ruff_cache/
+
+data/
+captures/
+docs/

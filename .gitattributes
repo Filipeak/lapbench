@@ -1,5 +1,6 @@
 * text=auto eol=lf
 *.woff2 binary
 *.png binary
+*.gif binary
 *.npz binary
 *.gz binary
